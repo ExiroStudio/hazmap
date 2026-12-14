@@ -14,6 +14,7 @@ const patchSchema = z.object({
   closeReason: z.string().trim().max(500).optional(),
   comment: z.string().trim().min(1).max(1000).optional(),
   markDisnakerReported: z.boolean().optional(),
+  chronologyNeutralized: z.string().trim().min(5).max(5000).optional(),
 });
 
 export async function GET(
@@ -75,6 +76,27 @@ export async function PATCH(
         type: "commented",
         actor: auth.session.name,
         payload: { message: input.comment, role: auth.session.role },
+        createdAt: now,
+      })
+      .run();
+  }
+
+  if (input.chronologyNeutralized) {
+    const roleCheck = await requireApiRole(["kepala_bengkel", "petugas_k3", "manajemen"]);
+    if (!roleCheck.ok) return roleCheck.response;
+
+    db.update(reports)
+      .set({ chronologyNeutralized: input.chronologyNeutralized })
+      .where(eq(reports.id, id))
+      .run();
+
+    db.insert(reportEvents)
+      .values({
+        id: ulid(),
+        reportId: id,
+        type: "ai_used",
+        actor: auth.session.name,
+        payload: { feature: "neutralize_chronology" },
         createdAt: now,
       })
       .run();

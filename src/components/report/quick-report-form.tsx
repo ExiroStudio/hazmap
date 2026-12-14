@@ -13,10 +13,13 @@ import {
   PhoneCall,
   Send,
   ShieldAlert,
+  Sparkles,
   Trash2,
   WifiOff,
 } from "lucide-react";
+import { NeutralCheckPanel } from "@/components/report/neutral-check-panel";
 import { SlaBadge } from "@/components/report/sla-badge";
+import type { IntakeResult, VisionAnalysisResult } from "@/lib/ai/schemas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,6 +114,92 @@ export function QuickReportForm({
   const [queuedNotice, setQueuedNotice] = useState<string | null>(null);
   const [outboxCount, setOutboxCount] = useState(0);
   const [listening, setListening] = useState(false);
+  const [aiStatus, setAiStatus] = useState<{ textEnabled: boolean; visionEnabled: boolean }>({
+    textEnabled: false,
+    visionEnabled: false,
+  });
+  const [aiIntakeLoading, setAiIntakeLoading] = useState(false);
+  const [aiDraftMeta, setAiDraftMeta] = useState<IntakeResult | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [visionLoading, setVisionLoading] = useState(false);
+  const [visionResult, setVisionResult] = useState<VisionAnalysisResult | null>(null);
+
+  useEffect(() => {
+    fetch("/api/ai/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setAiStatus({ textEnabled: Boolean(d.textEnabled), visionEnabled: Boolean(d.visionEnabled) });
+      })
+      .catch(() => {});
+  }, []);
+
+  async function runAiIntake() {
+    if (story.trim().length < 5) {
+      setAiNotice("Ceritakan kejadian minimal 5 karakter sebelum dirapikan oleh AI.");
+      return;
+    }
+    setAiIntakeLoading(true);
+    setAiNotice(null);
+    try {
+      const res = await fetch("/api/ai/intake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: story, zoneSlug: zoneSlug || null }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setAiNotice(data.error || "AI tidak tersedia, silakan lanjutkan manual.");
+        return;
+      }
+      const d = data.draft as IntakeResult;
+      setAiDraftMeta(d);
+      setTitle(d.judul);
+      setCategory(d.kategori);
+      setEscalationLevel(d.tingkat_eskalasi);
+      setHazardType(d.jenis_bahaya);
+      if (d.zona_slug && zones.some((z) => z.slug === d.zona_slug)) {
+        setZoneSlug(d.zona_slug);
+      }
+      setStory(d.kronologi_objektif);
+      setHasVictim(d.ada_korban);
+      if (d.deskripsi_cedera) setInjuryDescription(d.deskripsi_cedera);
+      if (d.apd_terkait.length > 0) setPpeNotes(d.apd_terkait.join(", "));
+      setAiNotice(
+        `Draf AI diterapkan (keyakinan ${Math.round(d.kepercayaan * 100)}%). Mohon periksa & edit sebelum mengirim.`
+      );
+    } catch {
+      setAiNotice("Gagal menghubungi asisten AI. Lanjutkan pengisian manual.");
+    } finally {
+      setAiIntakeLoading(false);
+    }
+  }
+
+  async function runVisionAnalyze() {
+    if (!photos[0]) return;
+    setVisionLoading(true);
+    setAiNotice(null);
+    try {
+      const fd = new FormData();
+      fd.append("photo", photos[0].file);
+      const res = await fetch("/api/ai/analyze-photo", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!data.ok) {
+        setAiNotice(data.error || "Analisis foto AI tidak tersedia.");
+        return;
+      }
+      const v = data.analysis as VisionAnalysisResult;
+      setVisionResult(v);
+      setCategory(v.kategori_disarankan);
+      setHazardType(v.jenis_bahaya_disarankan);
+      if (!ppeNotes && v.apd_terlihat) setPpeNotes(v.apd_terlihat);
+      if (!story.trim()) setStory(v.deskripsi_objektif);
+    } catch {
+      setAiNotice("Gagal menganalisis foto dengan AI.");
+    } finally {
+      setVisionLoading(false);
+    }
+  }
+
   const speechSupported = useSyncExternalStore(
     () => () => {},
     () => {
@@ -623,7 +712,21 @@ export function QuickReportForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="story">Kronologi Kejadian (Wajib)</Label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="story">Kronologi Kejadian (Wajib)</Label>
+              {aiStatus.textEnabled && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={aiIntakeLoading}
+                  onClick={runAiIntake}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{aiIntakeLoading ? "Merapikan..." : "Rapikan dengan AI"}</span>
+                </Button>
+              )}
+            </div>
             <Textarea
               id="story"
               required
@@ -634,6 +737,46 @@ export function QuickReportForm({
               className="text-base"
             />
           </div>
+
+          {aiNotice && (
+            <div className="rounded-lg border border-teal-400/60 bg-teal-50/70 px-3 py-2 text-xs font-semibold text-teal-900 dark:bg-teal-950/30 dark:text-teal-200">
+              {aiNotice}
+            </div>
+          )}
+
+          {aiDraftMeta && (aiDraftMeta.info_kurang.length > 0 || aiDraftMeta.tindakan_segera_disarankan.length > 0) && (
+            <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/60 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/20">
+              {aiDraftMeta.tindakan_segera_disarankan.length > 0 && (
+                <div>
+                  <p className="font-bold text-foreground">Tindakan Segera Disarankan:</p>
+                  <ul className="list-disc pl-4 text-muted-foreground">
+                    {aiDraftMeta.tindakan_segera_disarankan.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {aiDraftMeta.info_kurang.length > 0 && (
+                <div>
+                  <p className="font-bold text-amber-900 dark:text-amber-300">
+                    Hal yang perlu dilengkapi/dikonfirmasi:
+                  </p>
+                  <ul className="list-disc pl-4 text-amber-800 dark:text-amber-200">
+                    {aiDraftMeta.info_kurang.map((info, i) => (
+                      <li key={i}>{info}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {aiStatus.textEnabled && (
+            <NeutralCheckPanel
+              chronology={story}
+              onApplyNeutral={(txt) => setStory(txt)}
+            />
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="title">Ringkasan Judul Laporan (Opsional, otomatis diisi bila kosong)</Label>
@@ -825,28 +968,55 @@ export function QuickReportForm({
             </label>
 
             {photos.length > 0 && (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {photos.map((p, idx) => (
-                  <div
-                    key={p.previewUrl}
-                    className="relative overflow-hidden rounded-lg border border-border bg-muted"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.previewUrl}
-                      alt={`Foto bukti ${idx + 1}`}
-                      className="h-24 w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(idx)}
-                      aria-label={`Hapus foto ${idx + 1}`}
-                      className="absolute top-1 right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow-xs cursor-pointer"
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {photos.map((p, idx) => (
+                    <div
+                      key={p.previewUrl}
+                      className="relative overflow-hidden rounded-lg border border-border bg-muted"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.previewUrl}
+                        alt={`Foto bukti ${idx + 1}`}
+                        className="h-24 w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(idx)}
+                        aria-label={`Hapus foto ${idx + 1}`}
+                        className="absolute top-1 right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white shadow-xs cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {aiStatus.visionEnabled && (
+                  <div className="space-y-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={visionLoading}
+                      onClick={runVisionAnalyze}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{visionLoading ? "Menganalisis Foto..." : "Analisis Foto dengan AI"}</span>
+                    </Button>
+                    {visionResult && (
+                      <div className="rounded-xl border border-teal-400/50 bg-teal-50/50 p-3 text-xs space-y-1 dark:bg-teal-950/25">
+                        <p className="font-bold text-foreground">Hasil Analisis Visual AI:</p>
+                        <p className="text-foreground">{visionResult.deskripsi_objektif}</p>
+                        <p className="text-muted-foreground">
+                          Bahaya terlihat: {visionResult.bahaya_terlihat.join(", ") || "—"} • APD:{" "}
+                          {visionResult.apd_terlihat}
+                        </p>
+                      </div>
+                    )}
                   </div>
-                ))}
+                )}
               </div>
             )}
           </div>

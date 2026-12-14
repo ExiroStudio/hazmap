@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
+import { InvestigatePanel } from "@/components/report/investigate-panel";
+import { NeutralCheckPanel } from "@/components/report/neutral-check-panel";
 import { SlaBadge } from "@/components/report/sla-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -322,13 +324,32 @@ export function ReportDetailClient({ detail, userRole }: ReportDetailProps) {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   3. Kronologi Fakta
                 </span>
                 <p className="whitespace-pre-line rounded-xl border border-border bg-background p-4 text-sm leading-relaxed">
-                  {report.chronology}
+                  {report.chronologyNeutralized || report.chronology}
                 </p>
+                {canManage && (
+                  <NeutralCheckPanel
+                    chronology={report.chronologyNeutralized || report.chronology}
+                    onApplyNeutral={async (neutralText) => {
+                      const res = await fetch(`/api/reports/${report.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ chronologyNeutralized: neutralText }),
+                      });
+                      if (res.ok) {
+                        setFeedback({
+                          type: "ok",
+                          msg: "Versi kronologi netral disimpan ke laporan.",
+                        });
+                        router.refresh();
+                      }
+                    }}
+                  />
+                )}
               </div>
 
               {(report.hasVictim || report.ppeNotes) && (
@@ -398,42 +419,11 @@ export function ReportDetailClient({ detail, userRole }: ReportDetailProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {investigation ? (
-                <>
-                  <ol className="space-y-2">
-                    {investigation.whys.map((w, i) => (
-                      <li key={i} className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
-                        <p className="font-bold text-foreground">
-                          Mengapa #{i + 1}: {w.question}
-                        </p>
-                        <p className="mt-1 text-muted-foreground">{w.answer}</p>
-                      </li>
-                    ))}
-                  </ol>
-                  {investigation.rootCause && (
-                    <div className="rounded-lg bg-amber-50/80 p-3 text-sm dark:bg-amber-950/30">
-                      <span className="text-xs font-bold uppercase text-amber-900 dark:text-amber-300">
-                        Akar Masalah Sistemik:
-                      </span>
-                      <p className="mt-0.5 font-medium text-foreground">
-                        {investigation.rootCause}
-                      </p>
-                    </div>
-                  )}
-                  {investigation.equipmentEvaluation && (
-                    <div className="rounded-lg bg-muted/50 p-3 text-sm">
-                      <span className="text-xs font-bold uppercase text-muted-foreground">
-                        Evaluasi Kelayakan Alat:
-                      </span>
-                      <p className="mt-0.5 text-foreground">{investigation.equipmentEvaluation}</p>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Belum ada catatan investigasi 5 Mengapa untuk laporan ini.
-                </p>
-              )}
+              <InvestigatePanel
+                reportId={report.id}
+                initialInvestigation={investigation}
+                canManage={canManage}
+              />
             </CardContent>
           </Card>
 
