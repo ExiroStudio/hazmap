@@ -6,10 +6,31 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { validateStartupEnv } = await import("@/lib/env");
     const { ensureMigrated } = await import("@/lib/db/migrate");
+    const { getDb } = await import("@/lib/db/client");
+    const { zones } = await import("@/lib/db/schema");
+    const { DEFAULT_ZONES } = await import("@/lib/domain/zones");
     const { escalateOverdueReports } = await import("@/lib/db/queries/map");
 
     validateStartupEnv();
     ensureMigrated();
+
+    // Ensure baseline workshop zones exist on fresh containers
+    const db = getDb();
+    if (db.select({ id: zones.id }).from(zones).all().length === 0) {
+      for (const z of DEFAULT_ZONES) {
+        db.insert(zones).values(z).onConflictDoNothing().run();
+      }
+    }
+
+    if (
+      process.env.DEMO_MODE === "true" &&
+      process.env.SEED_DEMO_PASSWORD &&
+      process.env.SEED_ON_BOOT === "true"
+    ) {
+      const { seedDatabase } = await import("@/lib/db/seed");
+      await seedDatabase({ demoPassword: process.env.SEED_DEMO_PASSWORD });
+    }
+
     escalateOverdueReports();
 
     if (!globalThis.__hazmapSlaTimer) {
