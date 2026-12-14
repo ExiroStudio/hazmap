@@ -39,11 +39,12 @@ interface SessionUser {
   role: UserRole;
 }
 
-function AppHeader({ workshopName }: { workshopName: string }) {
+function AppHeader({ workshopName: initialWorkshopName }: { workshopName: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [workshopName, setWorkshopName] = useState(initialWorkshopName);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,6 +55,9 @@ function AppHeader({ workshopName }: { workshopName: string }) {
         const data = await res.json();
         if (!cancelled) {
           setUser(data.user ?? null);
+          if (typeof data.workshopName === "string" && data.workshopName.trim()) {
+            setWorkshopName(data.workshopName);
+          }
         }
       } catch {
         // ignore network check error

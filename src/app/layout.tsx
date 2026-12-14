@@ -30,8 +30,6 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const workshopName = process.env.WORKSHOP_NAME || "Bengkel Contoh Nusantara";
-
   return (
     <html
       lang="id"
@@ -39,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full">
-        <AppShell workshopName={workshopName}>{children}</AppShell>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

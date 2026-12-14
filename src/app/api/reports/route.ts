@@ -1,3 +1,4 @@
+import fs from "fs";
 import { and, eq } from "drizzle-orm";
 import { connection, NextResponse } from "next/server";
 import { ulid } from "ulid";
@@ -26,6 +27,10 @@ import {
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { MAX_FILES_PER_REPORT, processAndSaveImage } from "@/lib/uploads";
 
+const booleanInput = z
+  .union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")])
+  .default(false);
+
 const createReportSchema = z.object({
   title: z.string().trim().min(3, "Judul minimal 3 karakter").max(120),
   category: z.enum(REPORT_CATEGORIES),
@@ -37,7 +42,7 @@ const createReportSchema = z.object({
   occurredAt: z.coerce.number().int().positive().optional(),
   chronology: z.string().trim().min(5, "Kronologi minimal 5 karakter").max(5000),
   chronologyNeutralized: z.string().trim().max(5000).optional().nullable(),
-  hasVictim: z.coerce.boolean().default(false),
+  hasVictim: booleanInput,
   injuryDescription: z.string().trim().max(1000).optional().nullable(),
   ppeNotes: z.string().trim().max(500).optional().nullable(),
   source: z.enum(REPORT_SOURCES).default("form"),
@@ -203,6 +208,9 @@ export async function POST(request: Request) {
       const processed = await processAndSaveImage(file);
       savedAttachments.push(processed);
     } catch (err) {
+      for (const prev of savedAttachments) {
+        fs.promises.unlink(prev.absolutePath).catch(() => {});
+      }
       return NextResponse.json(
         { error: err instanceof Error ? err.message : "Gagal memproses foto." },
         { status: 400 }
@@ -292,7 +300,7 @@ export async function POST(request: Request) {
       .run();
   }
 
-  if (input.inspectionWeek) {
+  if (input.inspectionWeek && session) {
     const existingIns = db
       .select()
       .from(inspections)

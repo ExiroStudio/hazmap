@@ -57,7 +57,8 @@ export async function POST(request: Request) {
   }
 
   const now = Date.now();
-  const occurredAt = input.occurredAt ?? now;
+  const occurredAt =
+    input.occurredAt && input.occurredAt <= now ? input.occurredAt : now;
   const dueAt = computeDueAt("kecelakaan_berat_fatal", occurredAt);
   const recipient = recipientFor("kecelakaan_berat_fatal");
   const reportId = ulid();

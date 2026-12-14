@@ -102,11 +102,7 @@ export function QuickReportForm({
   const [hasVictim, setHasVictim] = useState(false);
   const [injuryDescription, setInjuryDescription] = useState("");
   const [ppeNotes, setPpeNotes] = useState("");
-  const [occurredTime, setOccurredTime] = useState(() => {
-    const now = new Date();
-    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-    return now.toISOString().slice(0, 16);
-  });
+  const [occurredTime, setOccurredTime] = useState("");
 
   const [photos, setPhotos] = useState<Array<{ file: File; previewUrl: string }>>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -160,6 +156,13 @@ export function QuickReportForm({
       setHazardType(d.jenis_bahaya);
       if (d.zona_slug && zones.some((z) => z.slug === d.zona_slug)) {
         setZoneSlug(d.zona_slug);
+      }
+      if (d.waktu_kejadian_iso) {
+        const parsed = new Date(d.waktu_kejadian_iso);
+        if (Number.isFinite(parsed.getTime())) {
+          const local = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000);
+          setOccurredTime(local.toISOString().slice(0, 16));
+        }
       }
       setStory(d.kronologi_objektif);
       setHasVictim(d.ada_korban);
@@ -216,6 +219,9 @@ export function QuickReportForm({
   // Restore draft from localStorage after hydration
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      setOccurredTime((prev) => prev || now.toISOString().slice(0, 16));
       try {
         const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
         if (saved) {
@@ -300,7 +306,7 @@ export function QuickReportForm({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(item),
           });
-          if (!res.ok) {
+          if (!res.ok && res.status >= 500) {
             remaining.push(item);
           }
         } catch {
@@ -432,6 +438,7 @@ export function QuickReportForm({
         injuryDescription: injuryDescription.trim() || null,
         ppeNotes: ppeNotes.trim() || null,
         source: initialSource,
+        inspectionWeek: inspectionWeek || null,
       };
       const existing = JSON.parse(localStorage.getItem(OUTBOX_STORAGE_KEY) || "[]") as unknown[];
       existing.push(payload);
@@ -485,6 +492,39 @@ export function QuickReportForm({
       setPhotos([]);
       setReceipt(data.report);
     } catch {
+      if (photos.length === 0) {
+        try {
+          const fallbackPayload = {
+            title: effectiveTitle,
+            category,
+            escalationLevel,
+            hazardType,
+            zoneSlug,
+            reporterName: reporterName.trim(),
+            reporterRef: reporterRef.trim() || null,
+            occurredAt: Number.isFinite(occurredTimestamp) ? occurredTimestamp : Date.now(),
+            chronology: effectiveChronology,
+            hasVictim,
+            injuryDescription: injuryDescription.trim() || null,
+            ppeNotes: ppeNotes.trim() || null,
+            source: initialSource,
+            inspectionWeek: inspectionWeek || null,
+          };
+          const existing = JSON.parse(
+            localStorage.getItem(OUTBOX_STORAGE_KEY) || "[]"
+          ) as unknown[];
+          existing.push(fallbackPayload);
+          localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(existing));
+          setOutboxCount(existing.length);
+          localStorage.removeItem(DRAFT_STORAGE_KEY);
+          setQueuedNotice(
+            "Koneksi terputus. Laporan disimpan ke antrean perangkat dan akan terkirim otomatis saat online."
+          );
+          return;
+        } catch {
+          // fall through to generic error
+        }
+      }
       setError("Koneksi terputus saat mengirim laporan. Draf Anda tetap tersimpan aman.");
     } finally {
       setSubmitting(false);
@@ -554,8 +594,15 @@ export function QuickReportForm({
                 setReceipt(null);
                 setStory("");
                 setTitle("");
+                setCategory("kondisi_tidak_aman");
+                setEscalationLevel("bahaya_hampir_celaka");
+                setHazardType("lantai_licin");
                 setInjuryDescription("");
+                setPpeNotes("");
                 setHasVictim(false);
+                setAiDraftMeta(null);
+                setAiNotice(null);
+                setVisionResult(null);
               }}
             >
               Buat Laporan Lain
@@ -829,7 +876,7 @@ export function QuickReportForm({
 
           {/* Komponen 2: Waktu Kejadian & Jenis Bahaya */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="occurredTime">Waktu Kejadian</Label>
               <Input
                 id="occurredTime"
@@ -839,13 +886,13 @@ export function QuickReportForm({
                 className="h-12"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="hazardType">Potensi Bahaya Bengkel</Label>
               <Select
                 id="hazardType"
                 value={hazardType}
                 onChange={(e) => setHazardType(e.target.value as ExtendedHazardType)}
-                className="h-12"
+                className="h-12 truncate"
               >
                 {HAZARD_TYPES.map((h) => (
                   <option key={h} value={h}>
@@ -859,13 +906,13 @@ export function QuickReportForm({
 
           {/* Kategori Kejadian & Tingkat Eskalasi */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="category">Kategori Kejadian</Label>
               <Select
                 id="category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ReportCategory)}
-                className="h-12"
+                className="h-12 truncate"
               >
                 {REPORT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -875,13 +922,13 @@ export function QuickReportForm({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <Label htmlFor="escalationLevel">Tingkat Eskalasi &amp; Batas Waktu</Label>
               <Select
                 id="escalationLevel"
                 value={escalationLevel}
                 onChange={(e) => setEscalationLevel(e.target.value as EscalationLevel)}
-                className="h-12"
+                className="h-12 truncate"
               >
                 {Object.values(ESCALATION_MATRIX).map((m) => (
                   <option key={m.level} value={m.level}>

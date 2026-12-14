@@ -71,7 +71,11 @@ export async function POST(
     })
     .run();
 
-  if (report.status === "dilaporkan" || report.status === "ditinjau") {
+  if (
+    report.status === "dilaporkan" ||
+    report.status === "ditinjau" ||
+    report.status === "investigasi"
+  ) {
     db.update(reports)
       .set({ status: "tindak_lanjut" })
       .where(eq(reports.id, id))

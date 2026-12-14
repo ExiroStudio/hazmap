@@ -225,13 +225,21 @@ const HEAVY_EQUIPMENT_KEYWORDS = [
   "dongkrak rusak",
   "dongkrak patah",
   "dongkrak jebol",
+  "dongkrak hidrolik patah",
+  "dongkrak hidrolik rusak",
+  "dongkrak hidrolik bocor",
   "lift rusak",
   "lift macet",
+  "lift hidrolik rusak",
+  "lift hidrolik macet",
   "kompresor meledak",
   "kompresor rusak",
+  "kompresor angin rusak",
   "mesin las rusak",
+  "mesin las meledak",
   "katrol putus",
   "selang hidrolik pecah",
+  "selang hidrolik bocor",
 ];
 
 /**
@@ -263,6 +271,10 @@ export function reconcileEscalation<T extends IntakeDraftLike>(aiResult: T): T {
     infoKurang.push(
       "Terdapat korban: tingkat dinaikkan minimal ke Cedera Ringan (P3K). Pastikan tingkat keparahan cedera."
     );
+  }
+
+  if (hasVictim && kategori !== "kecelakaan_kerja") {
+    kategori = "kecelakaan_kerja";
   }
 
   if (kategori === "kecelakaan_kerja" && level === "bahaya_hampir_celaka") {

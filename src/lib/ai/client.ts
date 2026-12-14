@@ -224,26 +224,33 @@ export async function callStructuredAi<T extends z.ZodTypeAny>(
 
   try {
     const rawText = await invokeWithRetry(initialBody);
-    const parsedJson = parseJsonLoose(rawText);
-    const validated = opts.schema.safeParse(parsedJson);
+    let validationErrorSummary: string | null = null;
 
-    if (validated.success) {
-      const durationMs = Date.now() - startedAt;
-      if (!opts.skipLog) {
-        recordAiCall({ feature: opts.feature, model, durationMs, ok: true });
+    try {
+      const parsedJson = parseJsonLoose(rawText);
+      const validated = opts.schema.safeParse(parsedJson);
+      if (validated.success) {
+        const durationMs = Date.now() - startedAt;
+        if (!opts.skipLog) {
+          recordAiCall({ feature: opts.feature, model, durationMs, ok: true });
+        }
+        return { ok: true, data: validated.data, model, durationMs };
       }
-      return { ok: true, data: validated.data, model, durationMs };
+      validationErrorSummary = validated.error.issues
+        .map((i) => `${i.path.join(".")}: ${i.message}`)
+        .join("; ");
+    } catch (parseErr) {
+      validationErrorSummary =
+        parseErr instanceof Error ? parseErr.message : "Format JSON tidak valid";
     }
 
-    // Retry once with repair prompt if Zod validation failed
+    // Retry once with repair prompt if JSON parsing or Zod validation failed
     const repairMessages: ChatMessage[] = [
       ...baseMessages,
       { role: "assistant", content: rawText },
       {
         role: "user",
-        content: `JSON sebelumnya gagal validasi skema: ${validated.error.issues
-          .map((i) => `${i.path.join(".")}: ${i.message}`)
-          .join("; ")}. Perbaiki dan kembalikan HANYA JSON valid.`,
+        content: `Keluaran sebelumnya gagal validasi (${validationErrorSummary}). Perbaiki dan kembalikan HANYA objek JSON valid sesuai skema.`,
       },
     ];
     const repairedText = await invokeWithRetry({

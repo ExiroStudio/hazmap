@@ -37,6 +37,11 @@ export function InvestigatePanel({
     initialInvestigation?.id ?? null
   );
   const [answer, setAnswer] = useState("");
+  const [manualQuestion, setManualQuestion] = useState("");
+  const [manualAnswer, setManualAnswer] = useState("");
+  const [manualRootCause, setManualRootCause] = useState(
+    initialInvestigation?.rootCause ?? ""
+  );
   const [recommendations, setRecommendations] = useState<
     NonNullable<InvestigationTurnResult["rekomendasi"]>
   >([]);
@@ -48,6 +53,53 @@ export function InvestigatePanel({
     whys.length > 0 && !whys[whys.length - 1]!.answer
       ? whys[whys.length - 1]!.question
       : null;
+
+  async function saveManual(payload: {
+    equipmentEvaluation?: string;
+    addWhy?: { question: string; answer: string };
+    rootCause?: string;
+    complete?: boolean;
+    reset?: boolean;
+  }) {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/reports/${reportId}/investigation`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage(data.error || "Gagal menyimpan data investigasi.");
+        return;
+      }
+      if (data.investigation) {
+        setInvestigationId(data.investigation.id);
+        setWhys(data.investigation.whys ?? []);
+        setStatus(data.investigation.status);
+        setRootCause(data.investigation.rootCause ?? "");
+        if (payload.reset) {
+          setManualRootCause("");
+        } else if (data.investigation.rootCause) {
+          setManualRootCause(data.investigation.rootCause);
+        }
+        if (data.investigation.equipmentEvaluation !== null) {
+          setEquipmentEval(data.investigation.equipmentEvaluation ?? "");
+        }
+      }
+      if (payload.addWhy) {
+        setManualQuestion("");
+        setManualAnswer("");
+      }
+      setMessage("Catatan investigasi & evaluasi alat tersimpan.");
+      router.refresh();
+    } catch {
+      setMessage("Gagal menghubungi server.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function runTurn(opts?: { reset?: boolean; answerText?: string }) {
     setLoading(true);
@@ -65,8 +117,12 @@ export function InvestigatePanel({
       });
       const data = await res.json();
       if (!data.ok) {
-        setMessage(data.error || "Investigasi AI tidak tersedia saat ini.");
+        setMessage(
+          data.error ||
+            "Investigasi AI tidak tersedia saat ini. Gunakan formulir manual di bawah."
+        );
         if (data.investigation) {
+          setInvestigationId(data.investigation.id ?? investigationId);
           setWhys(data.investigation.whys ?? []);
         }
         return;
@@ -77,6 +133,7 @@ export function InvestigatePanel({
         setWhys(data.investigation.whys ?? []);
         setStatus(data.investigation.status);
         setRootCause(data.investigation.rootCause ?? "");
+        setManualRootCause(data.investigation.rootCause ?? "");
         if (data.investigation.equipmentEvaluation) {
           setEquipmentEval(data.investigation.equipmentEvaluation);
         }
@@ -152,7 +209,7 @@ export function InvestigatePanel({
       )}
 
       {canManage && (
-        <div className="space-y-3 rounded-xl border border-border bg-background p-4">
+        <div className="space-y-4 rounded-xl border border-border bg-background p-4">
           <div className="space-y-1.5">
             <Label htmlFor="equipEval" className="inline-flex items-center gap-1.5">
               <Wrench className="h-3.5 w-3.5 text-amber-600" />
@@ -165,6 +222,17 @@ export function InvestigatePanel({
               onChange={(e) => setEquipmentEval(e.target.value)}
               placeholder="Catat apakah alat/mesin terkait layak pakai dan kapan terakhir diperiksa..."
             />
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={loading}
+                onClick={() => saveManual({ equipmentEvaluation: equipmentEval.trim() })}
+              >
+                Simpan Evaluasi Alat
+              </Button>
+            </div>
           </div>
 
           {message && (
@@ -174,7 +242,7 @@ export function InvestigatePanel({
           )}
 
           {status !== "completed" && (
-            <div className="space-y-2">
+            <div className="space-y-3 border-t border-border pt-3">
               {pendingQuestion ? (
                 <div className="flex gap-2">
                   <Input
@@ -192,22 +260,92 @@ export function InvestigatePanel({
                   </Button>
                 </div>
               ) : (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={loading}
-                  onClick={() => runTurn()}
-                >
-                  <Bot className="h-4 w-4" />
-                  <span>
-                    {loading
-                      ? "Memulai Investigasi AI..."
-                      : whys.length === 0
-                        ? "Mulai Investigasi 5 Mengapa (AI)"
-                        : "Lanjutkan Investigasi AI"}
-                  </span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={loading}
+                    onClick={() => runTurn()}
+                  >
+                    <Bot className="h-4 w-4" />
+                    <span>
+                      {loading
+                        ? "Memulai Investigasi AI..."
+                        : whys.length === 0
+                          ? "Mulai Investigasi 5 Mengapa (AI)"
+                          : "Lanjutkan Investigasi AI"}
+                    </span>
+                  </Button>
+                </div>
               )}
+
+              {/* Manual 5-Whys Fallback */}
+              <details className="rounded-lg border border-dashed border-border bg-muted/20 p-3">
+                <summary className="cursor-pointer text-xs font-bold text-muted-foreground hover:text-foreground">
+                  Catat 5 Mengapa &amp; Akar Masalah Secara Manual (tanpa AI)
+                </summary>
+                <div className="mt-3 space-y-3">
+                  {whys.filter((w) => Boolean(w.answer)).length < 5 && (
+                    <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                      <Input
+                        value={manualQuestion}
+                        onChange={(e) => setManualQuestion(e.target.value)}
+                        placeholder={`Mengapa #${whys.filter((w) => Boolean(w.answer)).length + 1} (pertanyaan)...`}
+                        aria-label="Pertanyaan Mengapa manual"
+                      />
+                      <Input
+                        value={manualAnswer}
+                        onChange={(e) => setManualAnswer(e.target.value)}
+                        placeholder="Jawaban faktual (alat/SOP/lingkungan)..."
+                        aria-label="Jawaban Mengapa manual"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={
+                          loading ||
+                          manualQuestion.trim().length < 3 ||
+                          manualAnswer.trim().length < 2
+                        }
+                        onClick={() =>
+                          saveManual({
+                            equipmentEvaluation: equipmentEval.trim() || undefined,
+                            addWhy: {
+                              question: manualQuestion.trim(),
+                              answer: manualAnswer.trim(),
+                            },
+                          })
+                        }
+                      >
+                        <Plus className="h-4 w-4" />
+                        <span>Tambah</span>
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      value={manualRootCause}
+                      onChange={(e) => setManualRootCause(e.target.value)}
+                      placeholder="Simpulan akar masalah sistemik (tanpa menyalahkan individu)..."
+                      aria-label="Akar masalah sistemik manual"
+                    />
+                    <Button
+                      type="button"
+                      disabled={loading || manualRootCause.trim().length < 5}
+                      onClick={() =>
+                        saveManual({
+                          equipmentEvaluation: equipmentEval.trim() || undefined,
+                          rootCause: manualRootCause.trim(),
+                          complete: true,
+                        })
+                      }
+                    >
+                      Selesaikan Investigasi
+                    </Button>
+                  </div>
+                </div>
+              </details>
             </div>
           )}
 
@@ -220,7 +358,7 @@ export function InvestigatePanel({
               onClick={() => {
                 setRecommendations([]);
                 setAddedIndices([]);
-                runTurn({ reset: true });
+                saveManual({ reset: true });
               }}
             >
               <RotateCcw className="h-3.5 w-3.5" />

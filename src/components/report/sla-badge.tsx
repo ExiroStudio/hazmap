@@ -36,12 +36,16 @@ export function SlaBadge({
   showCountdown = true,
   className,
 }: SlaBadgeProps) {
-  const [now, setNow] = useState<number>(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
     if (!showCountdown || status === "selesai") return;
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
+    const initTimer = window.setTimeout(() => setNow(Date.now()), 0);
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(timer);
+    };
   }, [showCountdown, status]);
 
   if (status === "selesai") {
@@ -58,10 +62,10 @@ export function SlaBadge({
     );
   }
 
-  const diff = dueAt - now;
+  const diff = now !== null ? dueAt - now : null;
   const isFatal = escalationLevel === "kecelakaan_berat_fatal";
 
-  if (slaState === "overdue" || diff < 0) {
+  if (slaState === "overdue" || (diff !== null && diff < 0)) {
     return (
       <span
         className={cn(
@@ -71,7 +75,7 @@ export function SlaBadge({
       >
         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
-          TERLAMBAT {showCountdown ? formatCountdown(diff) : ""}
+          TERLAMBAT{showCountdown && diff !== null ? ` ${formatCountdown(diff)}` : ""}
         </span>
       </span>
     );
@@ -87,8 +91,8 @@ export function SlaBadge({
       >
         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
-          {isFatal ? "SEGERA • " : "MENDESAK • "}
-          {showCountdown ? `sisa ${formatCountdown(diff)}` : ""}
+          {isFatal ? "SEGERA" : "MENDESAK"}
+          {showCountdown && diff !== null ? ` • sisa ${formatCountdown(diff)}` : ""}
         </span>
       </span>
     );
@@ -102,7 +106,9 @@ export function SlaBadge({
       )}
     >
       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>{showCountdown ? `Sisa ${formatCountdown(diff)}` : "Sesuai Target"}</span>
+      <span>
+        {showCountdown && diff !== null ? `Sisa ${formatCountdown(diff)}` : "Sesuai Target"}
+      </span>
     </span>
   );
 }

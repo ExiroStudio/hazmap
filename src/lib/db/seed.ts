@@ -758,13 +758,15 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
         role: u.role,
         createdAt: now - 40 * DAY,
       })
+      .onConflictDoNothing()
       .run();
   }
 
   const zoneIdBySlug = new Map<string, string>();
   for (const z of DEFAULT_ZONES) {
-    db.insert(zones).values(z).run();
-    zoneIdBySlug.set(z.slug, z.id);
+    db.insert(zones).values(z).onConflictDoNothing().run();
+    const row = db.select({ id: zones.id }).from(zones).where(eq(zones.slug, z.slug)).get();
+    zoneIdBySlug.set(z.slug, row?.id ?? z.id);
   }
 
   const defaultSettings: Array<{ key: string; value: string }> = [
@@ -787,6 +789,7 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
   for (const s of defaultSettings) {
     db.insert(settings)
       .values({ key: s.key, value: s.value, updatedAt: now })
+      .onConflictDoNothing()
       .run();
   }
 

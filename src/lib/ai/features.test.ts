@@ -185,4 +185,85 @@ describe("OmniRoute AI features with mocked transport", () => {
       expect(res.error.length).toBeGreaterThan(10);
     }
   });
+
+  it("retries once when AI returns malformed non-JSON text on first call", async () => {
+    let calls = 0;
+    const mockTransport: AiTransport = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          status: 200,
+          text: "",
+          json: {
+            choices: [{ message: { content: "Maaf, berikut hasilnya tanpa kurung kurawal" } }],
+          },
+        };
+      }
+      return {
+        status: 200,
+        text: "",
+        json: {
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  catatan: [],
+                  versi_objektif: "Oli menetes di lantai area servis.",
+                }),
+              },
+            },
+          ],
+        },
+      };
+    };
+
+    const res = await runNeutralizeAi(
+      { chronology: "Oli menetes di lantai area servis" },
+      { transport: mockTransport, skipLog: true }
+    );
+    expect(calls).toBe(2);
+    expect(res.ok).toBe(true);
+  });
+
+  it("rejects hallucinated zona_slug and coerces ada_korban to kecelakaan_kerja", async () => {
+    const mockTransport: AiTransport = async () => ({
+      status: 200,
+      text: "",
+      json: {
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                judul: "Jari tergores di area las",
+                kategori: "kondisi_tidak_aman",
+                tingkat_eskalasi: "bahaya_hampir_celaka",
+                jenis_bahaya: "percikan_api",
+                zona_slug: "zona-halusinasi",
+                kronologi_objektif: "Teknisi mengalami luka gores ringan di tangan.",
+                waktu_kejadian_iso: null,
+                ada_korban: true,
+                deskripsi_cedera: "Luka gores 1 cm",
+                apd_terkait: ["sarung tangan"],
+                tindakan_segera_disarankan: ["Bersihkan luka di Pos P3K"],
+                info_kurang: [],
+                kepercayaan: 0.85,
+              }),
+            },
+          },
+        ],
+      },
+    });
+
+    const res = await runIntakeAi(
+      { text: "jari tergores di ruang las", zoneSlug: "ruang-las" },
+      { transport: mockTransport, skipLog: true }
+    );
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.zona_slug).toBe("ruang-las");
+      expect(res.data.kategori).toBe("kecelakaan_kerja");
+      expect(res.data.tingkat_eskalasi).toBe("cedera_ringan_p3k");
+    }
+  });
 });

@@ -19,6 +19,9 @@ import {
 } from "@/lib/ai/schemas";
 import { CONTROL_LEVEL_META, type ControlLevel } from "@/lib/domain/constants";
 import { reconcileEscalation } from "@/lib/domain/escalation";
+import { DEFAULT_ZONES } from "@/lib/domain/zones";
+
+const VALID_ZONE_SLUGS = new Set(DEFAULT_ZONES.map((z) => z.slug));
 
 export async function runIntakeAi(
   input: { text: string; zoneSlug?: string | null },
@@ -40,10 +43,18 @@ ${input.text.slice(0, 3000)}
 
   if (!res.ok) return res;
 
+  const rawSlug = res.data.zona_slug;
+  const resolvedSlug =
+    rawSlug && VALID_ZONE_SLUGS.has(rawSlug)
+      ? rawSlug
+      : input.zoneSlug && VALID_ZONE_SLUGS.has(input.zoneSlug)
+        ? input.zoneSlug
+        : null;
+
   // Deterministic rules override AI
   const reconciled: IntakeResult = reconcileEscalation({
     ...res.data,
-    zona_slug: res.data.zona_slug ?? input.zoneSlug ?? null,
+    zona_slug: resolvedSlug,
   });
 
   return { ...res, data: reconciled };

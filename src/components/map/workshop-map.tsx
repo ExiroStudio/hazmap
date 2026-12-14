@@ -53,7 +53,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
     )
   );
 
-  const fetchMap = useCallback(async (activeFilters: MapFilters) => {
+  const fetchMap = useCallback(async (activeFilters: MapFilters, isPoll = false) => {
     setRefreshing(true);
     try {
       const qs = new URLSearchParams({
@@ -67,19 +67,21 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
       if (!res.ok) return;
       const next: WorkshopMapPayload = await res.json();
 
-      // Detect zones with newer reports to trigger ping animation
-      const newlyPinged: string[] = [];
-      for (const z of next.zones) {
-        const prevTs = lastReportTimesRef.current.get(z.slug) ?? 0;
-        const currTs = z.latestReportedAt ?? 0;
-        if (currTs > prevTs) {
-          newlyPinged.push(z.slug);
-          lastReportTimesRef.current.set(z.slug, currTs);
+      // Detect zones with newer reports to trigger ping animation during background polling
+      if (isPoll) {
+        const newlyPinged: string[] = [];
+        for (const z of next.zones) {
+          const prevTs = lastReportTimesRef.current.get(z.slug) ?? 0;
+          const currTs = z.latestReportedAt ?? 0;
+          if (currTs > prevTs) {
+            newlyPinged.push(z.slug);
+            lastReportTimesRef.current.set(z.slug, currTs);
+          }
         }
-      }
-      if (newlyPinged.length > 0) {
-        setPingingSlugs(newlyPinged);
-        setTimeout(() => setPingingSlugs([]), 4500);
+        if (newlyPinged.length > 0) {
+          setPingingSlugs(newlyPinged);
+          setTimeout(() => setPingingSlugs([]), 4500);
+        }
       }
 
       setData(next);
@@ -90,7 +92,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      fetchMap(filters);
+      fetchMap(filters, true);
     }, 15_000);
     return () => clearInterval(timer);
   }, [fetchMap, filters]);
@@ -98,7 +100,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
   function updateFilter<K extends keyof MapFilters>(key: K, value: MapFilters[K]) {
     const next = { ...filters, [key]: value };
     setFilters(next);
-    fetchMap(next);
+    fetchMap(next, false);
   }
 
   const selectedZone = useMemo(
