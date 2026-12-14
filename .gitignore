@@ -32,6 +32,17 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# local SQLite database and uploads
+/data
+*.db
+*.db-wal
+*.db-shm
+
+# playwright
+/playwright-report
+/test-results
 
 # vercel
 .vercel
