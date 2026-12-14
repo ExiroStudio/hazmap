@@ -321,7 +321,7 @@ export function WorkshopFloorSvg({
                   />
                 )}
 
-                {/* Base Zone Card */}
+                {/* Base Zone Card (stationary hitbox) */}
                 <rect
                   x={x}
                   y={y}
@@ -331,13 +331,24 @@ export function WorkshopFloorSvg({
                   fill={style.fill}
                   stroke={isSelected ? "#111827" : style.stroke}
                   strokeWidth={isSelected ? 4 : 2.2}
-                  className={isCritical ? "animate-hazmap-pulse" : undefined}
-                  style={
-                    isCritical
-                      ? { transformOrigin: `${x + width / 2}px ${y + height / 2}px` }
-                      : undefined
-                  }
                 />
+
+                {/* Gentle Critical Pulse Indicator (non-interactive overlay) */}
+                {isCritical && (
+                  <rect
+                    x={x + 2}
+                    y={y + 2}
+                    width={width - 4}
+                    height={height - 4}
+                    rx={8}
+                    fill="none"
+                    stroke="#DC2626"
+                    strokeWidth="2"
+                    pointerEvents="none"
+                    className="animate-hazmap-pulse"
+                    style={{ transformOrigin: `${x + width / 2}px ${y + height / 2}px` }}
+                  />
+                )}
 
                 {/* Non-color Hatch Overlay */}
                 {style.pattern && (
@@ -372,10 +383,10 @@ export function WorkshopFloorSvg({
 
                 {/* Zone Title */}
                 <text
-                  x={x + 12}
-                  y={y + 24}
+                  x={x + 10}
+                  y={y + 23}
                   fill="#111827"
-                  fontSize="13.5"
+                  fontSize={zone.name.length > 18 && width <= 245 ? "11" : "13"}
                   fontWeight="800"
                   pointerEvents="none"
                 >

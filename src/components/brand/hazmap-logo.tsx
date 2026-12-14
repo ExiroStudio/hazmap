@@ -44,17 +44,19 @@ export function HazmapLogo({
         />
       </svg>
       {showWordmark && (
-        <div className="leading-tight">
+        <div className="min-w-0 leading-tight">
           <div className="flex items-center gap-1.5">
             <span className="text-base font-extrabold tracking-tight text-foreground">
               HAZMAP
             </span>
-            <span className="rounded bg-amber-600/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+            <span className="hidden rounded bg-amber-600/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-400 sm:inline-block">
               K3
             </span>
           </div>
           {subtitle && (
-            <p className="text-[11px] font-medium text-muted-foreground">{subtitle}</p>
+            <p className="hidden text-[11px] font-medium text-muted-foreground sm:block sm:whitespace-nowrap">
+              {subtitle}
+            </p>
           )}
         </div>
       )}
