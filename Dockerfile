@@ -48,6 +48,7 @@ COPY --from=builder --chown=hazmap:hazmap /app/.next/standalone ./
 COPY --from=builder --chown=hazmap:hazmap /app/.next/static ./.next/static
 COPY --from=builder --chown=hazmap:hazmap /app/public ./public
 COPY --from=builder --chown=hazmap:hazmap /app/drizzle ./drizzle
+COPY --chown=hazmap:hazmap scripts/reset-data.mjs ./scripts/reset-data.mjs
 
 USER hazmap
 

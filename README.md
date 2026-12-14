@@ -48,6 +48,12 @@
    bun run db:migrate
    bun run db:seed
    ```
+   Untuk mengosongkan data laporan, investigasi, tindak lanjut, inspeksi, & foto sambil mempertahankan akun `users` (dan `zones`/`settings`):
+   ```bash
+   bun run db:reset-data
+   # atau di dalam container Docker:
+   docker compose exec hazmap node scripts/reset-data.mjs
+   ```
 4. Jalankan server pengembangan:
    ```bash
    bun run dev
