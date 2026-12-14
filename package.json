@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/lib/db/migrate.ts",
@@ -27,11 +28,13 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^3.7.3",
     "ulid": "^3.0.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^3.0.0",
     "@types/better-sqlite3": "^9.6.0",

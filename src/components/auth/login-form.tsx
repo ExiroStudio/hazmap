@@ -55,8 +55,7 @@ export function LoginForm({
         return;
       }
       window.dispatchEvent(new Event("hazmap-auth-change"));
-      router.push(nextPath || "/peta");
-      router.refresh();
+      window.location.assign(nextPath || "/peta");
     } catch {
       setError("Koneksi bermasalah saat mencoba masuk.");
     } finally {
@@ -79,8 +78,7 @@ export function LoginForm({
         return;
       }
       window.dispatchEvent(new Event("hazmap-auth-change"));
-      router.push(nextPath || "/peta");
-      router.refresh();
+      window.location.assign(nextPath || "/peta");
     } catch {
       setError("Gagal terhubung ke server.");
     } finally {
