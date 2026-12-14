@@ -70,4 +70,65 @@ describe("computeKpiSummary", () => {
       administratif_apd: 0,
     });
   });
+
+  it("verifies all 3 KPIs accurately against the seeded workshop dataset", async () => {
+    const prevDbUrl = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = ":memory:";
+
+    const { getDb, resetDbCache } = await import("@/lib/db/client");
+    const { runMigrations } = await import("@/lib/db/migrate");
+    const { seedDatabase } = await import("@/lib/db/seed");
+    const { actions, inspections, reports, zones } = await import("@/lib/db/schema");
+
+    try {
+      resetDbCache();
+      runMigrations();
+      const seedRes = await seedDatabase({ demoPassword: "test-seed-password" });
+      expect(seedRes.seeded).toBe(true);
+      expect(seedRes.zonesCount).toBe(10);
+      expect(seedRes.reportsCount).toBeGreaterThanOrEqual(40);
+
+      const db = getDb();
+      const allReports = db.select().from(reports).all();
+      const allActions = db.select().from(actions).all();
+      const allInspections = db.select().from(inspections).all();
+      const allZones = db.select().from(zones).all();
+
+      const summary = computeKpiSummary({
+        reports: allReports,
+        actions: allActions,
+        inspections: allInspections,
+        totalZones: allZones.length,
+      });
+
+      // Seed has 1 historical fictional fatal incident (already closed & reported to Disnaker)
+      expect(summary.fatalCount).toBe(1);
+      expect(summary.fatalOpenCount).toBe(0);
+      expect(summary.fatalAchieved).toBe(false);
+
+      // Some seed reports are open without actions yet -> followedUpPercent strictly between 0 and 100
+      expect(summary.totalReports).toBe(seedRes.reportsCount);
+      expect(summary.followedUpPercent).toBeGreaterThan(0);
+      expect(summary.followedUpPercent).toBeLessThan(100);
+      expect(summary.followedUpAchieved).toBe(false);
+
+      // Current week leaves 4 of 10 zones uninspected -> 6/10 = 60%
+      expect(summary.totalZones).toBe(10);
+      expect(summary.inspectedZonesThisWeek).toBe(6);
+      expect(summary.inspectionPercent).toBe(60);
+      expect(summary.inspectionAchieved).toBe(false);
+
+      // Hierarchy of controls covers all 3 tiers across seed actions
+      expect(summary.hierarchyDistribution.eliminasi).toBeGreaterThan(0);
+      expect(summary.hierarchyDistribution.rekayasa_teknis).toBeGreaterThan(0);
+      expect(summary.hierarchyDistribution.administratif_apd).toBeGreaterThan(0);
+    } finally {
+      resetDbCache();
+      if (prevDbUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = prevDbUrl;
+      }
+    }
+  });
 });

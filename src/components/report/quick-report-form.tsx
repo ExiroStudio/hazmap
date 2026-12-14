@@ -299,6 +299,7 @@ export function QuickReportForm({
       if (items.length === 0) return;
 
       const remaining: Array<Record<string, unknown>> = [];
+      let rejectedError: string | null = null;
       for (const item of items) {
         try {
           const res = await fetch("/api/reports", {
@@ -306,8 +307,14 @@ export function QuickReportForm({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(item),
           });
-          if (!res.ok && res.status >= 500) {
-            remaining.push(item);
+          if (!res.ok) {
+            if (res.status === 429 || res.status >= 500) {
+              remaining.push(item);
+            } else {
+              const errData = (await res.json().catch(() => null)) as { error?: string } | null;
+              rejectedError =
+                errData?.error || "Salah satu laporan antrean ditolak server karena data tidak valid.";
+            }
           }
         } catch {
           remaining.push(item);
@@ -315,6 +322,9 @@ export function QuickReportForm({
       }
       localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(remaining));
       setOutboxCount(remaining.length);
+      if (rejectedError) {
+        setError(rejectedError);
+      }
     } catch {
       // ignore
     }
@@ -399,6 +409,11 @@ export function QuickReportForm({
 
     if (!zoneSlug) {
       setError("Silakan pilih zona bengkel tempat kejadian berlangsung.");
+      return;
+    }
+
+    if (reporterName.trim().length < 2) {
+      setError("Nama pelapor wajib diisi (minimal 2 karakter).");
       return;
     }
 
@@ -654,7 +669,7 @@ export function QuickReportForm({
               type="checkbox"
               checked={areaSecured}
               onChange={(e) => setAreaSecured(e.target.checked)}
-              className="mt-1 h-5 w-5 rounded border-amber-600 accent-amber-600"
+              className="mt-1 h-5 w-5 shrink-0 rounded border-amber-600 accent-amber-600"
             />
             <span className="text-sm leading-snug">
               <strong className="block font-extrabold text-amber-950 dark:text-amber-200">
@@ -959,7 +974,7 @@ export function QuickReportForm({
                 type="checkbox"
                 checked={hasVictim}
                 onChange={(e) => setHasVictim(e.target.checked)}
-                className="h-5 w-5 accent-amber-600"
+                className="h-5 w-5 shrink-0 accent-amber-600"
               />
               <span>Terdapat teknisi/staf yang mengalami cedera fisik</span>
             </label>

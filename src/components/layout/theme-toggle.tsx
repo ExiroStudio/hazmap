@@ -46,6 +46,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={dark ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
       title={dark ? "Mode Terang" : "Mode Gelap"}
+      className="h-11 w-11 sm:h-10 sm:w-10"
     >
       {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </Button>

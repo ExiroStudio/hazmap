@@ -122,15 +122,21 @@ export function EmergencyConsole({
   async function markReportedToDisnaker() {
     if (!generated) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/reports/${generated.reportId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markDisnakerReported: true }),
       });
-      if (res.ok) {
-        setDisnakerMarked(true);
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error || "Gagal menandai pelaporan Disnaker.");
+        return;
       }
+      setDisnakerMarked(true);
+    } catch {
+      setError("Gagal menghubungi server untuk mencatat status Disnaker.");
     } finally {
       setLoading(false);
     }

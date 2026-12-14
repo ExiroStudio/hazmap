@@ -79,10 +79,17 @@ test("full Hazmap e2e flow: QR -> /lapor (360px) -> /peta -> /laporan -> /darura
   // 4. Desktop viewport for management views & role guard checks
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Verify Teknisi role cannot access /zona/qr or PATCH report
+  // Verify Teknisi role cannot access /zona/qr or mutate privileged fields in PATCH report
   await page.goto("/masuk");
   await page.getByRole("button", { name: /Teknisi Bengkel/i }).click();
   await expect(page).toHaveURL(/\/peta/);
+
+  const createdReportId = detailHref!.replace("/laporan/", "");
+  const mixedPatchRes = await page.request.patch(`/api/reports/${createdReportId}`, {
+    data: { comment: "Komentar tidak boleh tersimpan saat status ditolak", status: "selesai" },
+  });
+  expect(mixedPatchRes.status()).toBe(403);
+
   await page.goto("/zona/qr");
   await expect(page).toHaveURL(/\/masuk\?error=akses_ditolak/);
 
@@ -97,12 +104,19 @@ test("full Hazmap e2e flow: QR -> /lapor (360px) -> /peta -> /laporan -> /darura
 
   // 6. Report Detail (/laporan/[id]): verify WebP attachment, manual 5-Whys, action & closing guard
   await page.goto(detailHref!);
+  await expect(page.getByText("Komentar tidak boleh tersimpan saat status ditolak")).toHaveCount(0);
   const img = page.locator('img[alt="Bukti visual laporan"]').first();
   await expect(img).toBeVisible();
   const imgSrc = await img.getAttribute("src");
   const attRes = await page.request.get(imgSrc!);
   expect(attRes.status()).toBe(200);
   expect(attRes.headers()["content-type"]).toContain("image/webp");
+
+  // Try completing investigation without rootCause -> expect 400
+  const emptyCompleteRes = await page.request.post(`/api/reports/${createdReportId}/investigation`, {
+    data: { complete: true },
+  });
+  expect(emptyCompleteRes.status()).toBe(400);
 
   // Try closing without any done action or close reason -> expect 400 error message
   await page.locator("#statusSelect").selectOption("selesai");

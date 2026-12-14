@@ -233,15 +233,21 @@ export function ReportDetailClient({ detail, userRole }: ReportDetailProps) {
 
   async function changeActionStatus(actionId: string, nextStatus: "todo" | "doing" | "done") {
     setSaving(true);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/reports/${report.id}/actions`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actionId, status: nextStatus }),
       });
-      if (res.ok) {
-        router.refresh();
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setFeedback({ type: "err", msg: data?.error || "Gagal memperbarui status tindak lanjut." });
+        return;
       }
+      router.refresh();
+    } catch {
+      setFeedback({ type: "err", msg: "Gagal menghubungi server saat memperbarui tindak lanjut." });
     } finally {
       setSaving(false);
     }
@@ -340,13 +346,19 @@ export function ReportDetailClient({ detail, userRole }: ReportDetailProps) {
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ chronologyNeutralized: neutralText }),
                       });
-                      if (res.ok) {
+                      if (!res.ok) {
+                        const data = (await res.json().catch(() => null)) as { error?: string } | null;
                         setFeedback({
-                          type: "ok",
-                          msg: "Versi kronologi netral disimpan ke laporan.",
+                          type: "err",
+                          msg: data?.error || "Gagal menyimpan versi kronologi netral.",
                         });
-                        router.refresh();
+                        return;
                       }
+                      setFeedback({
+                        type: "ok",
+                        msg: "Versi kronologi netral disimpan ke laporan.",
+                      });
+                      router.refresh();
                     }}
                   />
                 )}

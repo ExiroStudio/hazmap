@@ -67,6 +67,16 @@ export async function PATCH(
   const now = Date.now();
   const input = parsed.data;
 
+  const hasPrivilegedMutation = Boolean(
+    input.chronologyNeutralized ||
+      input.markDisnakerReported ||
+      (input.status && input.status !== existing.status)
+  );
+  if (hasPrivilegedMutation) {
+    const roleCheck = await requireApiRole(["kepala_bengkel", "petugas_k3", "manajemen"]);
+    if (!roleCheck.ok) return roleCheck.response;
+  }
+
   // Commenting is allowed for all logged-in roles
   if (input.comment) {
     db.insert(reportEvents)
@@ -82,9 +92,6 @@ export async function PATCH(
   }
 
   if (input.chronologyNeutralized) {
-    const roleCheck = await requireApiRole(["kepala_bengkel", "petugas_k3", "manajemen"]);
-    if (!roleCheck.ok) return roleCheck.response;
-
     db.update(reports)
       .set({ chronologyNeutralized: input.chronologyNeutralized })
       .where(eq(reports.id, id))
@@ -103,9 +110,6 @@ export async function PATCH(
   }
 
   if (input.markDisnakerReported) {
-    const roleCheck = await requireApiRole(["kepala_bengkel", "petugas_k3", "manajemen"]);
-    if (!roleCheck.ok) return roleCheck.response;
-
     db.update(reports)
       .set({ disnakerReportedAt: now })
       .where(eq(reports.id, id))
@@ -126,8 +130,6 @@ export async function PATCH(
   }
 
   if (input.status && input.status !== existing.status) {
-    const roleCheck = await requireApiRole(["kepala_bengkel", "petugas_k3", "manajemen"]);
-    if (!roleCheck.ok) return roleCheck.response;
 
     if (input.status === "selesai") {
       const reportActions = db

@@ -82,6 +82,10 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
           setPingingSlugs(newlyPinged);
           setTimeout(() => setPingingSlugs([]), 4500);
         }
+      } else {
+        for (const z of next.zones) {
+          lastReportTimesRef.current.set(z.slug, z.latestReportedAt ?? 0);
+        }
       }
 
       setData(next);

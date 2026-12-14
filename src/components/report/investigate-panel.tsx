@@ -155,6 +155,7 @@ export function InvestigatePanel({
     rec: { tingkat: ControlLevel; tindakan: string; alasan: string }
   ) {
     setLoading(true);
+    setMessage(null);
     try {
       const res = await fetch(`/api/reports/${reportId}/actions`, {
         method: "POST",
@@ -166,10 +167,15 @@ export function InvestigatePanel({
           investigationId,
         }),
       });
-      if (res.ok) {
-        setAddedIndices((prev) => [...prev, idx]);
-        router.refresh();
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setMessage(data?.error || "Gagal menambahkan tindak lanjut dari rekomendasi.");
+        return;
       }
+      setAddedIndices((prev) => [...prev, idx]);
+      router.refresh();
+    } catch {
+      setMessage("Gagal menghubungi server saat menambahkan tindak lanjut.");
     } finally {
       setLoading(false);
     }

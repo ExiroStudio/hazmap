@@ -114,7 +114,7 @@ function AppHeader({ workshopName: initialWorkshopName }: { workshopName: string
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Link
             href="/darurat"
-            className="inline-flex h-9 items-center gap-1 rounded-lg bg-red-600 px-2.5 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-red-700 sm:gap-1.5 sm:px-3 sm:text-xs"
+            className="inline-flex h-11 items-center gap-1 rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-red-700 sm:h-10 sm:gap-1.5"
           >
             <ShieldAlert className="h-4 w-4" aria-hidden="true" />
             <span>DARURAT</span>
@@ -136,7 +136,7 @@ function AppHeader({ workshopName: initialWorkshopName }: { workshopName: string
                 onClick={logout}
                 title="Keluar"
                 aria-label="Keluar"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -144,7 +144,7 @@ function AppHeader({ workshopName: initialWorkshopName }: { workshopName: string
           ) : (
             <Link
               href="/masuk"
-              className="hidden rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:inline-flex"
+              className="hidden h-10 items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:inline-flex"
             >
               Masuk
             </Link>
@@ -152,7 +152,7 @@ function AppHeader({ workshopName: initialWorkshopName }: { workshopName: string
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border sm:h-10 sm:w-10 lg:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border lg:hidden"
             aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
             aria-expanded={mobileOpen}
           >
