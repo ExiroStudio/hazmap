@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
   ClipboardCheck,
   FileText,
   Kanban,
+  LogOut,
   Map as MapIcon,
   Menu,
   PlusCircle,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { HazmapLogo } from "@/components/brand/hazmap-logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { ROLE_LABELS, type UserRole } from "@/lib/domain/constants";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -30,6 +32,13 @@ const NAV_ITEMS = [
   { href: "/zona/qr", label: "Cetak QR", icon: QrCode },
 ];
 
+interface SessionUser {
+  userId: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
 export function AppShell({
   children,
   workshopName = "Bengkel Contoh Nusantara",
@@ -38,7 +47,39 @@ export function AppShell({
   workshopName?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [user, setUser] = useState<SessionUser | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadMe() {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) {
+          setUser(data.user ?? null);
+        }
+      } catch {
+        // ignore network check error
+      }
+    }
+    loadMe();
+    const onAuthChange = () => loadMe();
+    window.addEventListener("hazmap-auth-change", onAuthChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hazmap-auth-change", onAuthChange);
+    };
+  }, [pathname]);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    window.dispatchEvent(new Event("hazmap-auth-change"));
+    router.refresh();
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -59,7 +100,7 @@ export function AppShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
                     active
                       ? "bg-amber-600/12 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-semibold"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -81,12 +122,35 @@ export function AppShell({
               <span>DARURAT</span>
             </Link>
             <ThemeToggle />
-            <Link
-              href="/masuk"
-              className="hidden rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:inline-flex"
-            >
-              Masuk
-            </Link>
+            {user ? (
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <Link
+                  href="/masuk"
+                  className="inline-flex flex-col rounded-lg border border-border bg-muted/50 px-2.5 py-1 text-left leading-tight hover:bg-muted"
+                >
+                  <span className="text-[11px] font-bold text-foreground">{user.name}</span>
+                  <span className="text-[10px] font-medium text-teal-700 dark:text-teal-400">
+                    {ROLE_LABELS[user.role]}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={logout}
+                  title="Keluar"
+                  aria-label="Keluar"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/masuk"
+                className="hidden rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:inline-flex"
+              >
+                Masuk
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
@@ -128,7 +192,7 @@ export function AppShell({
                 className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
               >
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                <span>Masuk Petugas</span>
+                <span>{user ? `${user.name} (${ROLE_LABELS[user.role]})` : "Masuk Petugas"}</span>
               </Link>
             </nav>
           </div>
@@ -156,6 +220,9 @@ export function AppShell({
             </Link>
             <Link href="/darurat" className="hover:text-foreground">
               Jalur Darurat
+            </Link>
+            <Link href="/jaringan" className="hover:text-foreground">
+              Jaringan Cabang
             </Link>
             <Link href="/tentang" className="hover:text-foreground">
               Tentang K3
