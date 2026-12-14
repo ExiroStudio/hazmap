@@ -25,6 +25,7 @@ const envSchema = z.object({
   OMNIROUTE_API_KEY: z.string().optional().default(""),
   OMNIROUTE_MODEL_TEXT: z.string().optional().default(""),
   OMNIROUTE_MODEL_VISION: z.string().optional().default(""),
+  AI_PROXY_TOKEN: z.string().optional().default(""),
   AI_ENABLED: z
     .enum(["true", "false", "1", "0", ""])
     .optional()

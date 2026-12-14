@@ -17,6 +17,8 @@ services:
       - TZ=Asia/Jakarta
     ports:
       - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - hazmap_local_data:/data
     restart: unless-stopped

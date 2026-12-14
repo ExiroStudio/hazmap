@@ -87,13 +87,19 @@ Semua kata sandi demo mengikuti `SEED_DEMO_PASSWORD` pada `.env`. **Wajib set `D
 | `WORKDAYS` | Hari kerja (`0`=Min .. `6`=Sab) | `1,2,3,4,5,6` |
 | `DEMO_MODE` | Tampilkan pemilih peran cepat di `/masuk` | `false` (produksi) |
 | `SEED_DEMO_PASSWORD` | Password akun demo saat `bun run db:seed` | — |
-| `OMNIROUTE_BASE_URL` | Base URL gateway AI OpenAI-kompatibel | — |
+| `OMNIROUTE_BASE_URL` | Base URL gateway AI OpenAI-kompatibel (mendukung URL lokal/internal seperti `http://127.0.0.1:20128/v1`) | — |
 | `OMNIROUTE_API_KEY` | Kunci API OmniRoute (hanya server) | — |
 | `OMNIROUTE_MODEL_TEXT` | Model teks utama | — |
 | `OMNIROUTE_MODEL_VISION` | Model vision (kosong = tombol analisis foto disembunyikan) | — |
+| `AI_PROXY_TOKEN` | Token Bearer opsional untuk endpoint penerus `/api/ai/v1/*` (jika kosong, memakai `OMNIROUTE_API_KEY`) | — |
 | `AI_ENABLED` | Aktif/nonaktifkan fitur AI | `true` |
 | `AI_TIMEOUT_MS` | Timeout panggilan AI (ms) | `30000` |
 | `EMERGENCY_*_PHONE` | Nomor kontak placeholder P3K, Pimpinan, Disnaker | — |
+
+### Endpoint Proxy OmniRoute (`/api/ai/v1/*`)
+Jika OmniRoute berjalan secara lokal/internal tanpa domain publik, klien atau aplikasi lain tetap dapat memanggil API AI melalui domain Hazmap menggunakan `baseURL`:
+- `https://<domain-hazmap>/api/ai/v1` (mendukung `GET /models`, `POST /chat/completions`, `POST /completions`, `POST /embeddings`, `POST /responses`, termasuk mode streaming SSE).
+- Akses dilindungi oleh sesi login Hazmap atau header `Authorization: Bearer <AI_PROXY_TOKEN>` (atau `<OMNIROUTE_API_KEY>` bila `AI_PROXY_TOKEN` kosong), dan diteruskan server-side ke `OMNIROUTE_BASE_URL`.
 
 ---
 
