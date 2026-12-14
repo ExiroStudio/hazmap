@@ -29,3 +29,7 @@ This document records architectural and tooling decisions made during the develo
 
 ## 5. AI Layer (OmniRoute)
 - **Server-only OpenAI-compatible Client**: Calls OmniRoute `/v1/chat/completions` strictly from server-side Route Handlers with timeout (`AI_TIMEOUT_MS`), 1 retry on network/5xx errors, structured output with JSON-mode fallback + Zod validation, prompt-injection hardening, zero-PII transmission, per-IP rate limiting, and full offline/disabled fallback (`AI_ENABLED=false`).
+
+## 6. Docker & CI/CD Platform Decision
+- **`linux/amd64` Target for GHCR**: Because `better-sqlite3` and `sharp` compile/link native binaries, QEMU-emulated `linux/arm64` builds on standard `ubuntu-latest` GitHub runners significantly increase build times. We target `linux/amd64` with GitHub Actions cache (`type=gha`) and provenance enabled, keeping image builds fast and reliable. `linux/arm64` can be added later with native ARM runners (`ubuntu-24.04-arm`).
+
