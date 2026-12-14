@@ -111,7 +111,14 @@ export function QuickReportForm({
   const [queuedNotice, setQueuedNotice] = useState<string | null>(null);
   const [outboxCount, setOutboxCount] = useState(0);
   const [listening, setListening] = useState(false);
-  const [aiStatus, setAiStatus] = useState<{ textEnabled: boolean; visionEnabled: boolean }>({
+  const [aiStatus, setAiStatus] = useState<{
+    loaded: boolean;
+    textEnabled: boolean;
+    visionEnabled: boolean;
+    reason?: string;
+    missing?: string[];
+  }>({
+    loaded: false,
     textEnabled: false,
     visionEnabled: false,
   });
@@ -122,10 +129,18 @@ export function QuickReportForm({
   const [visionResult, setVisionResult] = useState<VisionAnalysisResult | null>(null);
 
   useEffect(() => {
-    fetch("/api/ai/status")
+    fetch("/api/ai/status", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d) setAiStatus({ textEnabled: Boolean(d.textEnabled), visionEnabled: Boolean(d.visionEnabled) });
+        if (d) {
+          setAiStatus({
+            loaded: true,
+            textEnabled: Boolean(d.textEnabled),
+            visionEnabled: Boolean(d.visionEnabled),
+            reason: typeof d.reason === "string" ? d.reason : undefined,
+            missing: Array.isArray(d.missing) ? d.missing : undefined,
+          });
+        }
       })
       .catch(() => {});
   }, []);
@@ -778,7 +793,7 @@ export function QuickReportForm({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="story">Kronologi Kejadian (Wajib)</Label>
-              {aiStatus.textEnabled && (
+              {aiStatus.textEnabled ? (
                 <Button
                   type="button"
                   variant="secondary"
@@ -789,7 +804,15 @@ export function QuickReportForm({
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>{aiIntakeLoading ? "Merapikan..." : "Rapikan dengan AI"}</span>
                 </Button>
-              )}
+              ) : aiStatus.loaded ? (
+                <span className="text-[11px] text-muted-foreground">
+                  {aiStatus.reason === "disabled"
+                    ? "Mode Manual (AI_ENABLED=false)"
+                    : aiStatus.missing && aiStatus.missing.length > 0
+                      ? `Mode Manual (belum diatur: ${aiStatus.missing.join(", ")})`
+                      : "Mode Manual (AI belum aktif)"}
+                </span>
+              ) : null}
             </div>
             <Textarea
               id="story"
