@@ -45,6 +45,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
       "lift-2"
   );
   const [zoom, setZoom] = useState<number>(1);
+  const [sidePanel, setSidePanel] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pingingSlugs, setPingingSlugs] = useState<string[]>([]);
   const lastReportTimesRef = useRef<Map<string, number>>(
@@ -139,7 +140,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 lg:flex lg:items-center">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-center">
           <Select
             aria-label="Filter rentang waktu"
             value={filters.range}
@@ -183,7 +184,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
             ))}
           </Select>
 
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <Button
               type="button"
               variant="outline"
@@ -194,15 +195,32 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
             >
               <ZoomOut className="h-4 w-4" />
             </Button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              title="Reset zoom 100%"
+              className="h-9 rounded-lg border border-border bg-card px-2 font-mono text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
             <Button
               type="button"
               variant="outline"
               size="icon"
               className="h-9 w-9"
-              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.2).toFixed(1))))}
+              onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.2).toFixed(1))))}
               aria-label="Perbesar denah"
             >
               <ZoomIn className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="hidden h-9 xl:inline-flex"
+              onClick={() => setSidePanel((v) => !v)}
+            >
+              <span>{sidePanel ? "Denah Lebar Penuh" : "Panel Samping"}</span>
             </Button>
             <Button
               type="button"
@@ -219,8 +237,14 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
         </div>
       </div>
 
-      {/* Main Split: Blueprint Map + Zone Drawer */}
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr] lg:items-start">
+      {/* Main Blueprint Map + Zone Drawer */}
+      <div
+        className={
+          sidePanel
+            ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start"
+            : "space-y-5"
+        }
+      >
         <WorkshopFloorSvg
           zones={data.zones}
           selectedSlug={selectedZone?.slug ?? null}
@@ -230,7 +254,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
         />
 
         {selectedZone && (
-          <Card className="lg:sticky lg:top-20">
+          <Card className={sidePanel ? "xl:sticky xl:top-20" : ""}>
             <CardHeader className="border-b border-border pb-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -284,7 +308,7 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
                 </Badge>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-3">
+              <div className={sidePanel ? "flex flex-wrap gap-2 pt-3" : "flex flex-wrap gap-2 pt-3 sm:max-w-md"}>
                 <Link
                   href={`/lapor?zona=${encodeURIComponent(selectedZone.slug)}`}
                   className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 text-xs font-bold text-white transition-colors hover:bg-amber-700"
@@ -314,36 +338,38 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
                   Tidak ada laporan yang cocok dengan filter di zona ini.
                 </div>
               ) : (
-                selectedZone.reports.map((rep) => (
-                  <Link
-                    key={rep.id}
-                    href={`/laporan/${rep.id}`}
-                    className="block rounded-lg border border-border bg-background p-3 transition-colors hover:border-amber-500/60 hover:bg-muted/40"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-muted-foreground">
-                        {rep.code}
-                      </span>
-                      <SlaBadge
-                        slaState={rep.slaState}
-                        dueAt={rep.dueAt}
-                        escalationLevel={rep.escalationLevel}
-                        status={rep.status}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-sm font-semibold leading-snug text-foreground">
-                      {rep.title}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>
-                        {STATUS_LABELS[rep.status]} • {formatJakartaDateTime(rep.reportedAt)}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-400">
-                        Detail <ArrowRight className="h-3 w-3" />
-                      </span>
-                    </div>
-                  </Link>
-                ))
+                <div className={sidePanel ? "space-y-3" : "grid gap-3 md:grid-cols-2 xl:grid-cols-3"}>
+                  {selectedZone.reports.map((rep) => (
+                    <Link
+                      key={rep.id}
+                      href={`/laporan/${rep.id}`}
+                      className="block rounded-lg border border-border bg-background p-3 transition-colors hover:border-amber-500/60 hover:bg-muted/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-muted-foreground">
+                          {rep.code}
+                        </span>
+                        <SlaBadge
+                          slaState={rep.slaState}
+                          dueAt={rep.dueAt}
+                          escalationLevel={rep.escalationLevel}
+                          status={rep.status}
+                        />
+                      </div>
+                      <p className="mt-1.5 text-sm font-semibold leading-snug text-foreground">
+                        {rep.title}
+                      </p>
+                      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>
+                          {STATUS_LABELS[rep.status]} • {formatJakartaDateTime(rep.reportedAt)}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-400">
+                          Detail <ArrowRight className="h-3 w-3" />
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
               )}
 
               {selectedZone.heat.overdueCount > 0 && (

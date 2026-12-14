@@ -167,7 +167,7 @@ export function WorkshopFloorSvg({
         className="origin-top-left transition-transform duration-200"
         style={{
           width: `${zoom * 100}%`,
-          minWidth: "680px",
+          minWidth: "820px",
         }}
       >
         <svg

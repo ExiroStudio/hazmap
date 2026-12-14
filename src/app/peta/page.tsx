@@ -18,7 +18,7 @@ async function PetaContent() {
 
 export default function PetaPage() {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1600px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <div className="section-bar">
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
           Denah Bengkel Hidup
