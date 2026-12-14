@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { connection, NextResponse } from "next/server";
 import { ulid } from "ulid";
 import { z } from "zod";
 import { getCurrentSession, requireApiSession } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db/client";
 import { ensureMigrated } from "@/lib/db/migrate";
-import { attachments, reportEvents, reports, zones } from "@/lib/db/schema";
+import { attachments, inspections, reportEvents, reports, zones } from "@/lib/db/schema";
 import {
   generateNextReportCode,
   getWorkdaySettingsFromDb,
@@ -41,6 +41,7 @@ const createReportSchema = z.object({
   injuryDescription: z.string().trim().max(1000).optional().nullable(),
   ppeNotes: z.string().trim().max(500).optional().nullable(),
   source: z.enum(REPORT_SOURCES).default("form"),
+  inspectionWeek: z.string().trim().max(20).optional().nullable(),
 });
 
 function escapeCsvCell(value: string): string {
@@ -148,6 +149,7 @@ export async function POST(request: Request) {
       injuryDescription: formData.get("injuryDescription"),
       ppeNotes: formData.get("ppeNotes"),
       source: formData.get("source") || "form",
+      inspectionWeek: formData.get("inspectionWeek"),
     };
     photoFiles = formData
       .getAll("photos")
@@ -288,6 +290,44 @@ export async function POST(request: Request) {
         createdAt: reportedAt,
       })
       .run();
+  }
+
+  if (input.inspectionWeek) {
+    const existingIns = db
+      .select()
+      .from(inspections)
+      .where(
+        and(
+          eq(inspections.zoneId, zone.id),
+          eq(inspections.weekKey, input.inspectionWeek)
+        )
+      )
+      .get();
+
+    if (existingIns) {
+      db.update(inspections)
+        .set({
+          result: "temuan",
+          linkedReportId: reportId,
+          inspectedAt: reportedAt,
+          notes: input.title,
+        })
+        .where(eq(inspections.id, existingIns.id))
+        .run();
+    } else {
+      db.insert(inspections)
+        .values({
+          id: ulid(),
+          weekKey: input.inspectionWeek,
+          zoneId: zone.id,
+          inspectorUserId: session?.userId ?? null,
+          inspectedAt: reportedAt,
+          result: "temuan",
+          notes: input.title,
+          linkedReportId: reportId,
+        })
+        .run();
+    }
   }
 
   return NextResponse.json(

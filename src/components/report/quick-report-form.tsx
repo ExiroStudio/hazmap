@@ -85,6 +85,7 @@ export function QuickReportForm({
   initialZoneSlug,
   initialSource = "form",
   defaultReporterName = "",
+  inspectionWeek,
 }: QuickReportFormProps) {
   const validInitialZone = zones.find((z) => z.slug === initialZoneSlug)?.slug ?? "";
 
@@ -463,6 +464,7 @@ export function QuickReportForm({
         formData.append("injuryDescription", injuryDescription.trim());
       if (ppeNotes.trim()) formData.append("ppeNotes", ppeNotes.trim());
       formData.append("source", initialSource);
+      if (inspectionWeek) formData.append("inspectionWeek", inspectionWeek);
 
       for (const p of photos) {
         formData.append("photos", p.file);
