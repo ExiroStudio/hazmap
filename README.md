@@ -124,6 +124,15 @@ curl http://localhost:3000/api/health
    docker compose up -d
    ```
 
+### Dari Image GHCR dengan Mode Demo Aktif (`docker-compose.demo.yml`)
+Untuk menjalankan image produksi (`ghcr.io/exirostudio/hazmap:latest`) dengan `DEMO_MODE=true` dan auto-seed saat start pertama:
+1. Pastikan `.env` (atau environment shell) mengisi `SESSION_SECRET` (min 32 karakter) dan `SEED_DEMO_PASSWORD` (min 6 karakter).
+2. Jalankan:
+   ```bash
+   docker compose -f docker-compose.demo.yml pull
+   docker compose -f docker-compose.demo.yml up -d
+   ```
+
 Container berjalan sebagai pengguna **non-root** (`hazmap`, UID `1001`), menjalankan migrasi SQLite otomatis saat start, dan menyimpan data persisten di volume `/data`.
 
 ---
