@@ -1,5 +1,6 @@
 declare global {
   var __hazmapSlaTimer: ReturnType<typeof setInterval> | undefined;
+  var __hazmapRetentionTimer: ReturnType<typeof setInterval> | undefined;
 }
 
 export async function register() {
@@ -10,6 +11,7 @@ export async function register() {
     const { zones } = await import("@/lib/db/schema");
     const { DEFAULT_ZONES } = await import("@/lib/domain/zones");
     const { escalateOverdueReports } = await import("@/lib/db/queries/map");
+    const { purgeExpiredAudioAttachments } = await import("@/lib/voice/retention");
 
     validateStartupEnv();
     ensureMigrated();
@@ -32,6 +34,7 @@ export async function register() {
     }
 
     escalateOverdueReports();
+    await purgeExpiredAudioAttachments().catch(() => {});
 
     if (!globalThis.__hazmapSlaTimer) {
       globalThis.__hazmapSlaTimer = setInterval(() => {
@@ -43,6 +46,15 @@ export async function register() {
       }, 60_000);
       if (typeof globalThis.__hazmapSlaTimer.unref === "function") {
         globalThis.__hazmapSlaTimer.unref();
+      }
+    }
+
+    if (!globalThis.__hazmapRetentionTimer) {
+      globalThis.__hazmapRetentionTimer = setInterval(() => {
+        purgeExpiredAudioAttachments().catch(() => {});
+      }, 24 * 60 * 60 * 1000);
+      if (typeof globalThis.__hazmapRetentionTimer.unref === "function") {
+        globalThis.__hazmapRetentionTimer.unref();
       }
     }
   }

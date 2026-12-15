@@ -596,7 +596,9 @@ export function VoiceReportScreen({
     }
   }
 
-  const textReportHref = zone ? `/lapor?zona=${encodeURIComponent(zone.slug)}` : "/lapor";
+  const textReportHref = zone
+    ? `/lapor?zona=${encodeURIComponent(zone.slug)}&sumber=qr`
+    : "/lapor";
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-xl flex-col justify-between px-4 py-5 sm:px-6">
@@ -745,7 +747,7 @@ export function VoiceReportScreen({
               }}
               className={`relative flex flex-col items-center justify-center gap-3 rounded-full text-white shadow-xl transition-transform active:scale-95 focus-visible:outline-4 focus-visible:outline-amber-400 cursor-pointer ${
                 phase === "recording"
-                  ? "bg-red-600 hover:bg-red-700 animate-hazmap-pulse"
+                  ? "bg-red-600 hover:bg-red-700 ring-8 ring-red-500/30 animate-pulse"
                   : "bg-[#D97706] hover:bg-amber-700"
               }`}
             >
