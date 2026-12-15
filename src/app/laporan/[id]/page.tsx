@@ -13,7 +13,7 @@ async function ReportDetailContent({
   await connection();
   const { id } = await params;
   const session = await requireSession(`/laporan/${id}`);
-  const detail = getReportDetailById(id);
+  const detail = getReportDetailById(id, session.role);
 
   if (!detail) {
     notFound();

@@ -5,7 +5,13 @@ import { ensureMigrated } from "@/lib/db/migrate";
 import { inspections, reportEvents, reports, zones, type ZoneGeometry } from "@/lib/db/schema";
 import { getIsoWeekKey, getSlaState, type SlaState } from "@/lib/domain/escalation";
 import { computeZoneHeat, type HeatTier } from "@/lib/domain/heatmap";
-import type { EscalationLevel, ReportStatus } from "@/lib/domain/constants";
+import type {
+  EscalationLevel,
+  ReportStatus,
+  UserRole,
+  VerificationStatus,
+} from "@/lib/domain/constants";
+import { canViewReporterIdentity } from "@/lib/domain/reporter";
 
 export interface MapFilters {
   range?: "today" | "7d" | "30d" | "all";
@@ -26,6 +32,9 @@ export interface MapReportItem {
   slaState: SlaState;
   reporterName: string;
   disnakerReportedAt: number | null;
+  verificationStatus: VerificationStatus;
+  credibilityScore: number | null;
+  needsManualReview: boolean;
 }
 
 export interface MapZoneItem {
@@ -113,7 +122,10 @@ export function escalateOverdueReports(now: number = Date.now()): number {
   return count;
 }
 
-export function getWorkshopMapData(filters: MapFilters = {}): WorkshopMapPayload {
+export function getWorkshopMapData(
+  filters: MapFilters = {},
+  viewerRole?: UserRole | null
+): WorkshopMapPayload {
   ensureMigrated();
   const now = Date.now();
   escalateOverdueReports(now);
@@ -195,6 +207,8 @@ export function getWorkshopMapData(filters: MapFilters = {}): WorkshopMapPayload
     }
   }
 
+  const showIdentity = canViewReporterIdentity(viewerRole);
+
   const mappedZones: MapZoneItem[] = allZones.map((z) => {
     const zReports = filteredReports.filter((r) => r.zoneId === z.id);
     const heat = computeZoneHeat(zReports, now);
@@ -218,8 +232,11 @@ export function getWorkshopMapData(filters: MapFilters = {}): WorkshopMapPayload
         },
         now
       ),
-      reporterName: r.reporterName,
+      reporterName: showIdentity ? r.reporterName : "Pelapor Terlindungi",
       disnakerReportedAt: r.disnakerReportedAt,
+      verificationStatus: r.verificationStatus,
+      credibilityScore: r.credibilityScore,
+      needsManualReview: r.needsManualReview,
     }));
 
     return {

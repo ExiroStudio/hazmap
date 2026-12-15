@@ -8,8 +8,11 @@ import { HazardBoard } from "@/components/board/hazard-board";
 async function PapanContent() {
   await connection();
   const session = await requireSession("/papan");
-  const { items, zones } = listReportsWithMeta();
-  const mapData = getWorkshopMapData({ range: "all", hazard: "all", status: "open" });
+  const { items, zones } = listReportsWithMeta({}, session.role);
+  const mapData = getWorkshopMapData(
+    { range: "all", hazard: "all", status: "open" },
+    session.role
+  );
 
   return (
     <HazardBoard

@@ -31,9 +31,16 @@ export const zones = sqliteTable("zones", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
+export interface CredibilityFactorItem {
+  key: string;
+  label: string;
+  delta: number;
+}
+
 export const reports = sqliteTable("reports", {
   id: text("id").primaryKey(),
   code: text("code").notNull().unique(),
+  publicCode: text("public_code").unique(),
   title: text("title").notNull(),
   category: text("category", {
     enum: [
@@ -62,10 +69,19 @@ export const reports = sqliteTable("reports", {
   reporterUserId: text("reporter_user_id").references(() => users.id, {
     onDelete: "set null",
   }),
+  reporterRole: text("reporter_role", {
+    enum: ["teknisi", "kepala_bengkel", "petugas_k3", "staf", "pelanggan_tamu", "lainnya"],
+  }),
+  reporterContact: text("reporter_contact"),
+  reporterIdentityConfirmed: integer("reporter_identity_confirmed", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  qrOrigin: integer("qr_origin", { mode: "boolean" }).notNull().default(false),
   occurredAt: integer("occurred_at").notNull(),
   reportedAt: integer("reported_at").notNull(),
   chronology: text("chronology").notNull(),
   chronologyNeutralized: text("chronology_neutralized"),
+  transcript: text("transcript"),
   hasVictim: integer("has_victim", { mode: "boolean" }).notNull().default(false),
   injuryDescription: text("injury_description"),
   ppeNotes: text("ppe_notes"),
@@ -82,7 +98,27 @@ export const reports = sqliteTable("reports", {
   disnakerReportedAt: integer("disnaker_reported_at"),
   closedAt: integer("closed_at"),
   closeReason: text("close_reason"),
-  source: text("source", { enum: ["qr", "form", "log", "board"] })
+  aiStatus: text("ai_status", { enum: ["menunggu", "berhasil", "gagal"] }),
+  needsManualReview: integer("needs_manual_review", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  credibilityScore: integer("credibility_score"),
+  credibilityFactors: text("credibility_factors", { mode: "json" }).$type<
+    CredibilityFactorItem[]
+  >(),
+  verificationStatus: text("verification_status", {
+    enum: ["belum_diverifikasi", "terverifikasi", "tidak_terbukti", "perlu_info"],
+  })
+    .notNull()
+    .default("belum_diverifikasi"),
+  verificationNote: text("verification_note"),
+  verifiedByUserId: text("verified_by_user_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  verifiedAt: integer("verified_at"),
+  duplicateGroupId: text("duplicate_group_id"),
+  audioSha256: text("audio_sha256"),
+  source: text("source", { enum: ["qr", "form", "log", "board", "suara"] })
     .notNull()
     .default("form"),
 });
@@ -101,6 +137,7 @@ export const reportEvents = sqliteTable("report_events", {
       "ai_used",
       "attachment_added",
       "emergency_triggered",
+      "verified",
     ],
   }).notNull(),
   actor: text("actor").notNull(),
@@ -113,11 +150,13 @@ export const attachments = sqliteTable("attachments", {
   reportId: text("report_id")
     .notNull()
     .references(() => reports.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["foto", "audio"] }).notNull().default("foto"),
   path: text("path").notNull(),
   mime: text("mime").notNull(),
   size: integer("size").notNull(),
   width: integer("width").notNull(),
   height: integer("height").notNull(),
+  durationSec: integer("duration_sec"),
   aiDescription: text("ai_description"),
   createdAt: integer("created_at").notNull(),
 });

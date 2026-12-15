@@ -17,6 +17,6 @@ export async function GET(request: Request) {
   const hazard = searchParams.get("hazard") ?? "all";
   const status = searchParams.get("status") ?? "open";
 
-  const data = getWorkshopMapData({ range, hazard, status });
+  const data = getWorkshopMapData({ range, hazard, status }, auth.session.role);
   return NextResponse.json(data);
 }

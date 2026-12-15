@@ -34,13 +34,55 @@ describe("zone heatmap scoring", () => {
           status: "dilaporkan",
           reportedAt: now - 5_000_000,
           dueAt: now - 1000,
+          verificationStatus: "terverifikasi",
         },
       ],
       now
     );
     expect(res.tier).toBe("kritis");
     expect(res.overdueCount).toBe(1);
-    expect(res.score).toBe(5); // 2 base + 3 overdue
+    expect(res.score).toBe(5); // 2 base + 3 overdue (full weight)
+  });
+
+  it("applies smaller weight for belum_diverifikasi and excludes tidak_terbukti", () => {
+    const now = 10_000_000;
+    const unverified = computeZoneHeat(
+      [
+        {
+          id: "r3",
+          code: "HZ-2026-0003",
+          title: "Belum verifikasi",
+          escalationLevel: "bahaya_hampir_celaka",
+          hazardType: "lantai_licin",
+          status: "dilaporkan",
+          reportedAt: now - 5_000_000,
+          dueAt: now - 1000,
+          verificationStatus: "belum_diverifikasi",
+        },
+      ],
+      now
+    );
+    expect(unverified.score).toBe(3); // round((2 + 3) * 0.6)
+
+    const disproven = computeZoneHeat(
+      [
+        {
+          id: "r4",
+          code: "HZ-2026-0004",
+          title: "Tidak terbukti",
+          escalationLevel: "bahaya_hampir_celaka",
+          hazardType: "lantai_licin",
+          status: "dilaporkan",
+          reportedAt: now - 5_000_000,
+          dueAt: now - 1000,
+          verificationStatus: "tidak_terbukti",
+        },
+      ],
+      now
+    );
+    expect(disproven.openCount).toBe(0);
+    expect(disproven.score).toBe(0);
+    expect(disproven.tier).toBe("aman");
   });
 });
 

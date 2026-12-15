@@ -25,12 +25,19 @@ const envSchema = z.object({
   OMNIROUTE_API_KEY: z.string().optional().default(""),
   OMNIROUTE_MODEL_TEXT: z.string().optional().default(""),
   OMNIROUTE_MODEL_VISION: z.string().optional().default(""),
+  OMNIROUTE_MODEL_AUDIO: z.string().optional().default(""),
+  AI_REASONING_EFFORT_AUDIO: z.string().optional().default("low"),
   AI_PROXY_TOKEN: z.string().optional().default(""),
   AI_ENABLED: z
     .enum(["true", "false", "1", "0", ""])
     .optional()
     .transform((val) => (val === undefined || val === "" ? true : val === "true" || val === "1")),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().max(120000).default(30000),
+  AUDIO_RETENTION_DAYS: z.coerce.number().int().positive().max(3650).default(180),
+  MAX_PUBLIC_REPORTS_PER_DAY: z.coerce.number().int().positive().max(10000).default(200),
+  TRUST_PROXY: booleanFromEnv,
+  TURNSTILE_SITE_KEY: z.string().optional().default(""),
+  TURNSTILE_SECRET_KEY: z.string().optional().default(""),
   EMERGENCY_P3K_PHONE: z.string().default("0812-0000-0001"),
   EMERGENCY_LEADER_PHONE: z.string().default("0812-0000-0002"),
   EMERGENCY_DISNAKER_PHONE: z.string().default("(0341) 000-000"),
@@ -96,4 +103,17 @@ export function isAiTextConfigured(env: AppEnv = getEnv()): boolean {
 
 export function isAiVisionConfigured(env: AppEnv = getEnv()): boolean {
   return Boolean(isAiTextConfigured(env) && env.OMNIROUTE_MODEL_VISION.trim());
+}
+
+export function isAiAudioConfigured(env: AppEnv = getEnv()): boolean {
+  return Boolean(
+    env.AI_ENABLED &&
+      env.OMNIROUTE_BASE_URL.trim() &&
+      env.OMNIROUTE_API_KEY.trim() &&
+      env.OMNIROUTE_MODEL_AUDIO.trim()
+  );
+}
+
+export function isTurnstileEnabled(env: AppEnv = getEnv()): boolean {
+  return Boolean(env.TURNSTILE_SITE_KEY.trim() && env.TURNSTILE_SECRET_KEY.trim());
 }

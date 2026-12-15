@@ -12,15 +12,16 @@ async function LaporanListContent({
   searchParams: Promise<{ sla?: string }>;
 }) {
   await connection();
-  await requireSession("/laporan");
+  const session = await requireSession("/laporan");
   const params = await searchParams;
-  const { items, zones } = listReportsWithMeta();
+  const { items, zones } = listReportsWithMeta({}, session.role);
 
   return (
     <ReportLogTable
       initialItems={items}
       zones={zones}
       initialSla={params.sla ?? "all"}
+      viewerRole={session.role}
     />
   );
 }
