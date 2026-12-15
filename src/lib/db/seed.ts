@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db/client";
 import { ensureMigrated } from "@/lib/db/migrate";
 import {
   actions,
+  attachments,
   branches,
   inspections,
   investigations,
@@ -15,15 +16,20 @@ import {
   zones,
 } from "@/lib/db/schema";
 import type {
+  AiReportStatus,
   ControlLevel,
   EscalationLevel,
   ExtendedHazardType,
   ReportCategory,
   ReportSource,
   ReportStatus,
+  ReporterRole,
   UserRole,
+  VerificationStatus,
 } from "@/lib/domain/constants";
+import { computeCredibilityScore } from "@/lib/domain/credibility";
 import { computeDueAt, getIsoWeekKey, recipientFor } from "@/lib/domain/escalation";
+import { generatePublicCode } from "@/lib/domain/reporter";
 import { DEFAULT_ZONES } from "@/lib/domain/zones";
 
 export { DEFAULT_ZONES };
@@ -35,6 +41,9 @@ interface ReportTemplate {
   hazardType: ExtendedHazardType;
   zoneSlug: string;
   reporterName: string;
+  reporterRole?: ReporterRole;
+  reporterContact?: string | null;
+  reporterIdentityConfirmed?: boolean;
   chronology: string;
   hasVictim: boolean;
   injuryDescription: string | null;
@@ -47,6 +56,18 @@ interface ReportTemplate {
   withInvestigation?: boolean;
   withActions?: boolean;
   disnakerReported?: boolean;
+  // Voice & verification fields
+  qrOrigin?: boolean;
+  transcript?: string | null;
+  aiStatus?: AiReportStatus | null;
+  needsManualReview?: boolean;
+  verificationStatus?: VerificationStatus;
+  verificationNote?: string | null;
+  duplicateGroupId?: string | null;
+  corroboratingCount?: number;
+  sampleAudioDurationSec?: number;
+  indikasiIseng?: boolean;
+  relevanK3?: boolean;
 }
 
 const REPORT_TEMPLATES: ReportTemplate[] = [
@@ -682,6 +703,265 @@ const EXTRA_SPECS: Array<{
   },
 ];
 
+const VOICE_REPORT_TEMPLATES: ReportTemplate[] = [
+  {
+    title: "Genangan oli transmisi dekat selang angin area ganti oli",
+    category: "hampir_celaka",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "lantai_licin",
+    zoneSlug: "area-ganti-oli",
+    reporterName: "Rudi Hartawan",
+    reporterRole: "teknisi",
+    reporterContact: "081234567890",
+    reporterIdentityConfirmed: true,
+    chronology:
+      "Tadi oli transmisi tumpah di lantai area ganti oli dekat selang angin dan hampir membuat teknisi terpeleset.",
+    transcript:
+      "Lapor pak, tadi oli transmisi tumpah dekat selang angin di area ganti oli, barusan ada yang hampir kepeleset, untung tidak ada yang cedera.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Sepatu safety dipakai",
+    status: "ditinjau",
+    daysAgo: 1,
+    source: "suara",
+    qrOrigin: true,
+    aiStatus: "berhasil",
+    verificationStatus: "terverifikasi",
+    verificationNote:
+      "Dicek di lokasi pukul 10:15 WIB; ceceran oli transmisi ditemukan di sisi timur pit 2 dan sudah ditaburi serbuk penyerap.",
+    duplicateGroupId: "grp-oli-suara-01",
+    corroboratingCount: 1,
+    sampleAudioDurationSec: 12,
+  },
+  {
+    title: "Lantai berminyak depan pit 2 bikin pijakan licin",
+    category: "kondisi_tidak_aman",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "lantai_licin",
+    zoneSlug: "area-ganti-oli",
+    reporterName: "Hendra Wijaya",
+    reporterRole: "staf",
+    reporterContact: "085611223344",
+    reporterIdentityConfirmed: false,
+    chronology:
+      "Terdapat lapisan minyak tipis di depan pit 2 area ganti oli yang membuat pijakan licin saat melintas.",
+    transcript:
+      "Halo, ini di depan pit dua area ganti oli lantainya masih licin bekas tumpahan oli tadi pagi.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Tidak ada korban",
+    status: "dilaporkan",
+    daysAgo: 0,
+    hoursOffset: 5,
+    source: "suara",
+    qrOrigin: false,
+    aiStatus: "berhasil",
+    verificationStatus: "belum_diverifikasi",
+    duplicateGroupId: "grp-oli-suara-01",
+    corroboratingCount: 1,
+    sampleAudioDurationSec: 10,
+  },
+  {
+    title: "Kunci pengaman tiang lift 2 terdengar berdecit dan tersendat",
+    category: "kondisi_tidak_aman",
+    escalationLevel: "kerusakan_alat_berat",
+    hazardType: "alat_angkat",
+    zoneSlug: "lift-2",
+    reporterName: "Bagus Santoso",
+    reporterRole: "teknisi",
+    reporterContact: "081398765432",
+    reporterIdentityConfirmed: false,
+    chronology:
+      "Saat menurunkan mobil dari lift 2, tuas pengunci sisi kanan sempat tersendat dan berdecit keras.",
+    transcript:
+      "Lapor lift dua bunyi berdecit keras waktu tuas pengaman dilepas, tadi sempat nyangkut sebentar waktu mobil mau turun.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Helm dan sepatu safety dipakai",
+    status: "investigasi",
+    daysAgo: 1,
+    source: "suara",
+    qrOrigin: true,
+    aiStatus: "berhasil",
+    verificationStatus: "terverifikasi",
+    verificationNote:
+      "Diverifikasi langsung di Lift 2; pin pengunci sisi kanan kering dan pegas pengembali melemah.",
+    duplicateGroupId: "grp-lift2-suara-02",
+    corroboratingCount: 1,
+    sampleAudioDurationSec: 14,
+    withInvestigation: true,
+    withActions: true,
+  },
+  {
+    title: "Suara hentakan pengunci mekanis lift 2 saat posisi tengah",
+    category: "hampir_celaka",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "alat_angkat",
+    zoneSlug: "lift-2",
+    reporterName: "Dedi Kurniawan",
+    reporterRole: "pelanggan_tamu",
+    reporterContact: null,
+    reporterIdentityConfirmed: false,
+    chronology:
+      "Terdengar bunyi hentakan keras dari lengan pengangkat lift 2 saat kendaraan di ruang tunggu terlihat sedikit miring.",
+    transcript:
+      "Permisi pak, tadi saya lihat dari ruang tunggu itu lift nomor dua bunyi jeglek keras waktu mobil dinaikkan.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Pelanggan di area aman ruang tunggu",
+    status: "dilaporkan",
+    daysAgo: 0,
+    hoursOffset: 3,
+    source: "suara",
+    qrOrigin: false,
+    aiStatus: "berhasil",
+    verificationStatus: "belum_diverifikasi",
+    duplicateGroupId: "grp-lift2-suara-02",
+    corroboratingCount: 1,
+    sampleAudioDurationSec: 9,
+  },
+  {
+    title: "Percikan gerinda mengarah ke kardus kosong dekat ruang las",
+    category: "tindakan_tidak_aman",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "percikan_api",
+    zoneSlug: "ruang-las",
+    reporterName: "Yusuf Maulana",
+    reporterRole: "petugas_k3",
+    reporterContact: "081900112233",
+    reporterIdentityConfirmed: true,
+    chronology:
+      "Terlihat pengerjaan gerinda di sisi luar ruang las tanpa tirai penahan sehingga percikan mengarah ke tumpukan kardus.",
+    transcript:
+      "Di ruang las sebelah luar ada pekerjaan gerinda belum dipasang tirai api, percikannya mengarah ke kardus bekas.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Sarung tangan las & kedok terpakai, tirai belum terpasang",
+    status: "tindak_lanjut",
+    daysAgo: 2,
+    source: "suara",
+    qrOrigin: true,
+    aiStatus: "berhasil",
+    verificationStatus: "terverifikasi",
+    verificationNote:
+      "Tirai tahan api langsung dipindahkan dan tumpukan kardus disingkirkan ke area limbah kering.",
+    sampleAudioDurationSec: 11,
+    withActions: true,
+  },
+  {
+    title: "Rekaman suara butuh peninjauan manual (gagal proses AI)",
+    category: "kondisi_tidak_aman",
+    escalationLevel: "cedera_ringan_p3k",
+    hazardType: "bahan_b3",
+    zoneSlug: "gudang-b3",
+    reporterName: "Ahmad Fauzi",
+    reporterRole: "teknisi",
+    reporterContact: "082144556677",
+    reporterIdentityConfirmed: false,
+    chronology:
+      "Laporan suara diterima dan menunggu peninjauan manual karena layanan AI sedang tidak merespons.",
+    transcript: null,
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Menunggu konfirmasi manual petugas K3",
+    status: "dilaporkan",
+    daysAgo: 0,
+    hoursOffset: 4,
+    source: "suara",
+    qrOrigin: true,
+    aiStatus: "gagal",
+    needsManualReview: true,
+    verificationStatus: "perlu_info",
+    verificationNote:
+      "Mohon foto kondisi tutup drum thinner di rak bawah gudang B3 agar posisi kebocoran lebih jelas.",
+    sampleAudioDurationSec: 9,
+  },
+  {
+    title: "Laporan suara bau gas di area tune-up (tidak terbukti saat dicek)",
+    category: "kondisi_tidak_aman",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "bahan_b3",
+    zoneSlug: "area-tune-up",
+    reporterName: "Tamu Bengkel 14",
+    reporterRole: "pelanggan_tamu",
+    reporterContact: null,
+    reporterIdentityConfirmed: false,
+    chronology:
+      "Pelapor menyampaikan adanya bau asap tajam di area tune-up, namun selang pembuangan exhaust fan bekerja normal saat diperiksa.",
+    transcript:
+      "Kok bau asap sekali ya di dekat mobil yang lagi di-tune up barusan.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Exhaust hood menyala normal",
+    status: "selesai",
+    daysAgo: 3,
+    source: "suara",
+    qrOrigin: false,
+    aiStatus: "berhasil",
+    verificationStatus: "tidak_terbukti",
+    verificationNote:
+      "Diperiksa langsung bersama mekanik tune-up: exhaust hose terpasang rapat dan alat deteksi gas menunjukkan ambang aman; bau berasal sesaat dari pembakaran mesin tua saat uji akselerasi.",
+    sampleAudioDurationSec: 7,
+  },
+  {
+    title: "Tes mikrofon acak di lantai servis (indikasi iseng, tidak terbukti)",
+    category: "kondisi_tidak_aman",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "lainnya",
+    zoneSlug: "lantai-servis",
+    reporterName: "Pengunjung Anonim",
+    reporterRole: "lainnya",
+    reporterContact: null,
+    reporterIdentityConfirmed: false,
+    chronology:
+      "Rekaman singkat berisi gurauan tanpa penjelasan bahaya spesifik di lantai servis.",
+    transcript: "Tes satu dua tiga cek suara halo.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Tidak relevan K3",
+    status: "selesai",
+    daysAgo: 4,
+    source: "suara",
+    qrOrigin: false,
+    aiStatus: "berhasil",
+    needsManualReview: false,
+    verificationStatus: "tidak_terbukti",
+    verificationNote:
+      "Setelah diperiksa di lantai servis dan didengar rekamannya, bukan temuan bahaya K3 melainkan uji suara.",
+    sampleAudioDurationSec: 2,
+    indikasiIseng: true,
+    relevanK3: false,
+  },
+  {
+    title: "Kabel roll pos P3K kulit luarnya terkelupas dekat stopkontak",
+    category: "kondisi_tidak_aman",
+    escalationLevel: "bahaya_hampir_celaka",
+    hazardType: "percikan_api",
+    zoneSlug: "pos-p3k",
+    reporterName: "Lina Marlina",
+    reporterRole: "kepala_bengkel",
+    reporterContact: "081777888999",
+    reporterIdentityConfirmed: true,
+    chronology:
+      "Isolasi kabel roll di dekat rak Pos P3K terlihat terkelupas sekitar 2 cm dekat colokan dispenser.",
+    transcript:
+      "Di dekat Pos P3K kabel roll yang ke dispenser kulit kabelnya terkelupas sedikit dekat colokan, perlu diganti sebelum korslet.",
+    hasVictim: false,
+    injuryDescription: null,
+    ppeNotes: "Area kering, segera dicabut sementara",
+    status: "ditinjau",
+    daysAgo: 1,
+    source: "suara",
+    qrOrigin: true,
+    aiStatus: "berhasil",
+    verificationStatus: "terverifikasi",
+    verificationNote:
+      "Kabel sudah dicabut dan diamankan; jadwal penggantian dengan stopkontak dinding permanen.",
+    sampleAudioDurationSec: 11,
+    withActions: true,
+  },
+];
+
 export async function seedDatabase(options?: { demoPassword?: string }): Promise<{
   seeded: boolean;
   usersCount: number;
@@ -793,7 +1073,7 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
       .run();
   }
 
-  // Merge primary + extra specs into 46 realistic reports
+  // Merge primary + extra specs + voice seed reports into realistic dataset
   const allTemplates: ReportTemplate[] = [
     ...REPORT_TEMPLATES,
     ...EXTRA_SPECS.map((e, idx) => ({
@@ -814,14 +1094,22 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
       withActions: e.status === "selesai",
       withInvestigation: e.status === "selesai" && idx % 3 === 0,
     })),
+    ...VOICE_REPORT_TEMPLATES,
   ];
 
   let seq = 1;
   const reportIdsByZone = new Map<string, string>();
+  const usedPublicCodes = new Set<string>();
 
   for (const tpl of allTemplates) {
     const id = ulid();
     const code = `HZ-2026-${String(seq++).padStart(4, "0")}`;
+    let publicCode = generatePublicCode(10);
+    while (usedPublicCodes.has(publicCode)) {
+      publicCode = generatePublicCode(10);
+    }
+    usedPublicCodes.add(publicCode);
+
     const zoneId = zoneIdBySlug.get(tpl.zoneSlug) ?? "zone-lantai-servis";
     const reportedAt =
       tpl.daysAgo === 0
@@ -839,22 +1127,68 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
     const closedAt = isClosed ? Math.min(now - HOUR, reportedAt + 14 * HOUR) : null;
     const isOverdueOpen = !isClosed && dueAt < now;
 
+    const isVoice = tpl.source === "suara";
+    const qrOrigin = tpl.qrOrigin ?? tpl.source === "qr";
+    const verificationStatus: VerificationStatus =
+      tpl.verificationStatus ?? (isClosed ? "terverifikasi" : "belum_diverifikasi");
+    const verifiedAt =
+      verificationStatus !== "belum_diverifikasi" ? reportedAt + 2 * HOUR : null;
+
+    const credResult = isVoice
+      ? computeCredibilityScore({
+          qrOrigin,
+          hasAudio: true,
+          hasSpeech: !tpl.indikasiIseng && tpl.aiStatus !== "gagal",
+          durationSec: tpl.sampleAudioDurationSec ?? 10,
+          hasPhoto: false,
+          corroboratingReportsCount: tpl.corroboratingCount ?? 0,
+          specificDetails: {
+            lokasi_spesifik: tpl.hazardType !== "lainnya",
+            objek_atau_alat_disebut: !tpl.indikasiIseng,
+            waktu_disebut: true,
+            dampak_disebut: !tpl.indikasiIseng,
+          },
+          spokenZoneMatchesQr: qrOrigin && !tpl.indikasiIseng,
+          indikasiIseng: tpl.indikasiIseng ?? false,
+          relevanK3: tpl.relevanK3 ?? true,
+        })
+      : null;
+
     db.insert(reports)
       .values({
         id,
         code,
+        publicCode,
         title: tpl.title,
         category: tpl.category,
         escalationLevel: tpl.escalationLevel,
         hazardType: tpl.hazardType,
         zoneId,
         reporterName: tpl.reporterName,
-        reporterRef: "Shift Pagi",
-        reporterUserId: tpl.reporterName === "Budi Hartono" ? "user-kepala" : "user-teknisi",
+        reporterRef: isVoice ? null : "Shift Pagi",
+        reporterRole: tpl.reporterRole ?? "teknisi",
+        reporterContact: tpl.reporterContact ?? null,
+        reporterIdentityConfirmed: tpl.reporterIdentityConfirmed ?? !isVoice,
+        reporterUserId: isVoice
+          ? null
+          : tpl.reporterName === "Budi Hartono"
+            ? "user-kepala"
+            : "user-teknisi",
+        qrOrigin,
         occurredAt,
         reportedAt,
         chronology: tpl.chronology,
         chronologyNeutralized: tpl.chronology,
+        transcript: tpl.transcript ?? null,
+        aiStatus: tpl.aiStatus ?? null,
+        needsManualReview: tpl.needsManualReview ?? false,
+        credibilityScore: credResult ? credResult.score : null,
+        credibilityFactors: credResult ? credResult.factors : null,
+        verificationStatus,
+        verificationNote: tpl.verificationNote ?? null,
+        verifiedByUserId: verifiedAt ? "user-k3" : null,
+        verifiedAt,
+        duplicateGroupId: tpl.duplicateGroupId ?? null,
         hasVictim: tpl.hasVictim,
         injuryDescription: tpl.injuryDescription,
         ppeNotes: tpl.ppeNotes,
@@ -868,6 +1202,24 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
         source: tpl.source,
       })
       .run();
+
+    if (isVoice) {
+      db.insert(attachments)
+        .values({
+          id: ulid(),
+          reportId: id,
+          kind: "audio",
+          path: "contoh",
+          mime: "audio/mpeg",
+          size: 1024,
+          width: 0,
+          height: 0,
+          durationSec: tpl.sampleAudioDurationSec ?? 10,
+          aiDescription: "Lampiran audio contoh (simulasi data seed tanpa berkas asli)",
+          createdAt: reportedAt,
+        })
+        .run();
+    }
 
     if (!reportIdsByZone.has(zoneId)) {
       reportIdsByZone.set(zoneId, id);
@@ -884,6 +1236,23 @@ export async function seedDatabase(options?: { demoPassword?: string }): Promise
         createdAt: reportedAt,
       })
       .run();
+
+    if (verifiedAt && isVoice) {
+      db.insert(reportEvents)
+        .values({
+          id: ulid(),
+          reportId: id,
+          type: "verified",
+          actor: "Siti Rahmawati",
+          payload: {
+            verificationStatus,
+            identityConfirmed: tpl.reporterIdentityConfirmed ?? false,
+            note: tpl.verificationNote ?? "Verifikasi lapangan tercatat.",
+          },
+          createdAt: verifiedAt,
+        })
+        .run();
+    }
 
     if (isOverdueOpen) {
       db.insert(reportEvents)
