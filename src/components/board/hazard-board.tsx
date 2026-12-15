@@ -17,6 +17,7 @@ import {
   HAZARD_TYPES,
   REPORT_STATUSES,
   STATUS_LABELS,
+  VERIFICATION_LABELS,
   type ExtendedHazardType,
   type ReportStatus,
   type UserRole,
@@ -236,6 +237,28 @@ export function HazardBoard({
                       <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted-foreground">
                         <span>{item.zoneName}</span>
                         <span>{HAZARD_META[item.hazardType as keyof typeof HAZARD_META]?.shortLabel ?? item.hazardType}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge
+                          variant={
+                            item.verificationStatus === "terverifikasi"
+                              ? "safe"
+                              : item.verificationStatus === "tidak_terbukti"
+                                ? "outline"
+                                : item.verificationStatus === "perlu_info"
+                                  ? "destructive"
+                                  : "warning"
+                          }
+                          className="text-[10px]"
+                        >
+                          {VERIFICATION_LABELS[item.verificationStatus]}
+                        </Badge>
+                        {item.needsManualReview && (
+                          <Badge variant="destructive" className="text-[10px]">
+                            Perlu Tinjau
+                          </Badge>
+                        )}
                       </div>
 
                       {canManage && status !== "selesai" && (

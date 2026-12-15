@@ -22,6 +22,7 @@ describe("computeKpiSummary", () => {
           dueAt: now - 2 * 3600 * 1000,
           closedAt: now - 4 * 3600 * 1000, // 6h close time, on time
           disnakerReportedAt: null,
+          verificationStatus: "terverifikasi",
         },
         {
           id: "r2",
@@ -33,6 +34,7 @@ describe("computeKpiSummary", () => {
           dueAt: now + 46 * 3600 * 1000,
           closedAt: null,
           disnakerReportedAt: null,
+          verificationStatus: "belum_diverifikasi",
         },
       ],
       actions: [
@@ -69,6 +71,17 @@ describe("computeKpiSummary", () => {
       rekayasa_teknis: 1,
       administratif_apd: 0,
     });
+    expect(summary.verification).toEqual({
+      total: 2,
+      verified: 1,
+      unverified: 1,
+      needsInfo: 0,
+      disproven: 0,
+      verifiedPercent: 50,
+      disprovenPercent: 0,
+      awaitingVerificationOverdue: 0,
+      awaitingVerificationDueSoon: 1,
+    });
   });
 
   it("verifies all 3 KPIs accurately against the seeded workshop dataset", async () => {
@@ -76,12 +89,13 @@ describe("computeKpiSummary", () => {
     process.env.DATABASE_URL = ":memory:";
 
     const { getDb, resetDbCache } = await import("@/lib/db/client");
-    const { runMigrations } = await import("@/lib/db/migrate");
+    const { resetMigrationState, runMigrations } = await import("@/lib/db/migrate");
     const { seedDatabase } = await import("@/lib/db/seed");
     const { actions, inspections, reports, zones } = await import("@/lib/db/schema");
 
     try {
       resetDbCache();
+      resetMigrationState();
       runMigrations();
       const seedRes = await seedDatabase({ demoPassword: "test-seed-password" });
       expect(seedRes.seeded).toBe(true);

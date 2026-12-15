@@ -24,6 +24,7 @@ import {
   HAZARD_TYPES,
   REPORT_STATUSES,
   STATUS_LABELS,
+  VERIFICATION_LABELS,
 } from "@/lib/domain/constants";
 import { formatJakartaDateTime } from "@/lib/domain/escalation";
 import type { MapFilters, WorkshopMapPayload } from "@/lib/db/queries/map";
@@ -359,6 +360,27 @@ export function WorkshopMap({ initialData }: WorkshopMapProps) {
                       <p className="mt-1.5 text-sm font-semibold leading-snug text-foreground">
                         {rep.title}
                       </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant={
+                            rep.verificationStatus === "terverifikasi"
+                              ? "safe"
+                              : rep.verificationStatus === "tidak_terbukti"
+                                ? "outline"
+                                : rep.verificationStatus === "perlu_info"
+                                  ? "destructive"
+                                  : "warning"
+                          }
+                          className="text-[10px]"
+                        >
+                          {VERIFICATION_LABELS[rep.verificationStatus]}
+                        </Badge>
+                        {rep.needsManualReview && (
+                          <Badge variant="destructive" className="text-[10px]">
+                            Perlu Tinjau
+                          </Badge>
+                        )}
+                      </div>
                       <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                         <span>
                           {STATUS_LABELS[rep.status]} • {formatJakartaDateTime(rep.reportedAt)}

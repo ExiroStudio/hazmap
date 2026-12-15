@@ -35,13 +35,13 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata ffmpeg \
   && rm -rf /var/lib/apt/lists/* \
   && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
 RUN groupadd --system --gid 1001 hazmap \
   && useradd --system --uid 1001 --gid hazmap hazmap \
-  && mkdir -p /data/uploads \
+  && mkdir -p /data/uploads /data/uploads/audio \
   && chown -R hazmap:hazmap /data /app
 
 COPY --from=builder --chown=hazmap:hazmap /app/.next/standalone ./

@@ -24,6 +24,12 @@ import {
   recipientFor,
   requiresPhoto,
 } from "@/lib/domain/escalation";
+import {
+  canExportReporterCsv,
+  generatePublicCode,
+  mapUserRoleToReporterRole,
+} from "@/lib/domain/reporter";
+import { computeCredibilityScore } from "@/lib/domain/credibility";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { MAX_FILES_PER_REPORT, processAndSaveImage } from "@/lib/uploads";
 
@@ -62,30 +68,37 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format");
 
-  const data = listReportsWithMeta({
-    zone: searchParams.get("zone") ?? "all",
-    category: searchParams.get("category") ?? "all",
-    level: searchParams.get("level") ?? "all",
-    status: searchParams.get("status") ?? "all",
-    sla: searchParams.get("sla") ?? "all",
-    q: searchParams.get("q") ?? "",
-  });
+  const data = listReportsWithMeta(
+    {
+      zone: searchParams.get("zone") ?? "all",
+      category: searchParams.get("category") ?? "all",
+      level: searchParams.get("level") ?? "all",
+      status: searchParams.get("status") ?? "all",
+      sla: searchParams.get("sla") ?? "all",
+      verification: searchParams.get("verification") ?? "all",
+      reviewOnly: searchParams.get("reviewOnly") === "true",
+      q: searchParams.get("q") ?? "",
+    },
+    auth.session.role
+  );
 
   if (format === "csv") {
-    const header = [
+    const includeReporter = canExportReporterCsv(auth.session.role);
+    const headerCols = [
       "Kode",
       "Judul",
       "Zona",
       "Kategori",
       "Tingkat Eskalasi",
       "Jenis Bahaya",
-      "Pelapor",
+      ...(includeReporter ? ["Pelapor"] : []),
       "Waktu Lapor (WIB)",
       "Batas SLA (WIB)",
       "Status",
+      "Verifikasi",
       "Kondisi SLA",
       "Sumber",
-    ].join(",");
+    ];
 
     const lines = data.items.map((item) =>
       [
@@ -95,10 +108,11 @@ export async function GET(request: Request) {
         item.category,
         item.escalationLevel,
         item.hazardType,
-        item.reporterName,
+        ...(includeReporter ? [item.reporterName] : []),
         formatJakartaDateTime(item.reportedAt),
         formatJakartaDateTime(item.dueAt),
         item.status,
+        item.verificationStatus,
         item.slaState,
         item.source,
       ]
@@ -106,7 +120,7 @@ export async function GET(request: Request) {
         .join(",")
     );
 
-    const csv = [header, ...lines].join("\n");
+    const csv = [headerCols.join(","), ...lines].join("\n");
     return new NextResponse(csv, {
       status: 200,
       headers: {
@@ -226,19 +240,34 @@ export async function POST(request: Request) {
   const recipient = recipientFor(input.escalationLevel);
   const reportId = ulid();
   const code = generateNextReportCode();
+  const publicCode = generatePublicCode(11);
+  const qrOrigin = input.source === "qr";
+  const credibility = computeCredibilityScore({
+    qrOrigin,
+    hasAudio: false,
+    hasSpeech: false,
+    durationSec: null,
+    hasPhoto: savedAttachments.length > 0,
+    corroboratingReportsCount: 0,
+  });
 
   db.insert(reports)
     .values({
       id: reportId,
       code,
+      publicCode,
       title: input.title,
       category: input.category,
       escalationLevel: input.escalationLevel,
       hazardType: input.hazardType,
       zoneId: zone.id,
-      reporterName: input.reporterName,
+      reporterName: session ? session.name : input.reporterName,
       reporterRef: input.reporterRef || null,
       reporterUserId: session?.userId ?? null,
+      reporterRole: session ? mapUserRoleToReporterRole(session.role) : "teknisi",
+      reporterContact: null,
+      reporterIdentityConfirmed: Boolean(session),
+      qrOrigin,
       occurredAt,
       reportedAt,
       chronology: input.chronology,
@@ -253,6 +282,9 @@ export async function POST(request: Request) {
       disnakerReportedAt: null,
       closedAt: null,
       closeReason: null,
+      credibilityScore: credibility.score,
+      credibilityFactors: credibility.factors,
+      verificationStatus: "belum_diverifikasi",
       source: input.source,
     })
     .run();

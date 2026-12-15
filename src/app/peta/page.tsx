@@ -6,12 +6,15 @@ import { WorkshopMap } from "@/components/map/workshop-map";
 
 async function PetaContent() {
   await connection();
-  await requireSession("/peta");
-  const initialData = getWorkshopMapData({
-    range: "30d",
-    hazard: "all",
-    status: "open",
-  });
+  const session = await requireSession("/peta");
+  const initialData = getWorkshopMapData(
+    {
+      range: "30d",
+      hazard: "all",
+      status: "open",
+    },
+    session.role
+  );
 
   return <WorkshopMap initialData={initialData} />;
 }

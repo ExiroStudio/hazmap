@@ -12,18 +12,21 @@ test("full Hazmap e2e flow: QR -> /lapor (360px) -> /peta -> /laporan -> /darura
     pageErrors.push(err.message);
   });
 
-  // 1. Landing page, runtime WORKSHOP_NAME, & Tentang K3
+  // 1. Landing page (one-tap voice screen), runtime WORKSHOP_NAME, & Tentang K3
   await page.goto("/");
-  await expect(page.getByText("Peta Bengkel Hidup")).toBeVisible();
+  await expect(page.getByText(/Ketuk untuk merekam laporan/i)).toBeVisible();
   await expect(page.getByText("Bengkel Uji E2E")).toBeVisible();
   await page.goto("/tentang");
   await expect(
     page.getByRole("heading", { name: /Tentang Hazmap & Acuan Materi K3/i })
   ).toBeVisible();
 
-  // 2. Mobile 360px check on /z/lift-2 -> /lapor?zona=lift-2
+  // 2. Mobile 360px check on /z/lift-2 -> /rekam?zona=lift-2 -> link to /lapor?zona=lift-2
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/z/lift-2");
+  await expect(page).toHaveURL(/\/rekam\?zona=lift-2/);
+  await expect(page.getByText(/Lokasi:\s*Lift Hidrolik 2/i)).toBeVisible();
+  await page.getByRole("link", { name: /Tulis laporan/i }).click();
   await expect(page).toHaveURL(/\/lapor\?zona=lift-2/);
   await expect(page.getByText("Terisi Otomatis dari QR")).toBeVisible();
 

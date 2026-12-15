@@ -1,8 +1,11 @@
+import { asc } from "drizzle-orm";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireSession } from "@/lib/auth/guards";
+import { getDb } from "@/lib/db/client";
 import { getReportDetailById } from "@/lib/db/queries/reports";
+import { zones } from "@/lib/db/schema";
 import { ReportDetailClient } from "@/components/report/report-detail-client";
 
 async function ReportDetailContent({
@@ -13,13 +16,19 @@ async function ReportDetailContent({
   await connection();
   const { id } = await params;
   const session = await requireSession(`/laporan/${id}`);
-  const detail = getReportDetailById(id);
+  const detail = getReportDetailById(id, session.role);
 
   if (!detail) {
     notFound();
   }
 
-  return <ReportDetailClient detail={detail} userRole={session.role} />;
+  const allZones = getDb()
+    .select({ id: zones.id, slug: zones.slug, name: zones.name })
+    .from(zones)
+    .orderBy(asc(zones.sortOrder))
+    .all();
+
+  return <ReportDetailClient detail={detail} userRole={session.role} zones={allZones} />;
 }
 
 export default function LaporanDetailPage({

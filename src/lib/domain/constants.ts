@@ -108,7 +108,7 @@ export const STATUS_LABELS: Record<ReportStatus, string> = {
   selesai: "Selesai",
 };
 
-export const REPORT_SOURCES = ["qr", "form", "log", "board"] as const;
+export const REPORT_SOURCES = ["qr", "form", "log", "board", "suara"] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 
 export const SOURCE_LABELS: Record<ReportSource, string> = {
@@ -116,7 +116,55 @@ export const SOURCE_LABELS: Record<ReportSource, string> = {
   form: "Formulir Web",
   log: "Buku Log K3",
   board: "Papan Bahaya",
+  suara: "Lapor Suara",
 };
+
+export const REPORTER_ROLES = [
+  "teknisi",
+  "kepala_bengkel",
+  "petugas_k3",
+  "staf",
+  "pelanggan_tamu",
+  "lainnya",
+] as const;
+export type ReporterRole = (typeof REPORTER_ROLES)[number];
+
+export const REPORTER_ROLE_LABELS: Record<ReporterRole, string> = {
+  teknisi: "Teknisi",
+  kepala_bengkel: "Kepala Bengkel",
+  petugas_k3: "Petugas K3",
+  staf: "Staf",
+  pelanggan_tamu: "Pelanggan / Tamu",
+  lainnya: "Lainnya",
+};
+
+export const AI_REPORT_STATUSES = ["menunggu", "berhasil", "gagal"] as const;
+export type AiReportStatus = (typeof AI_REPORT_STATUSES)[number];
+
+export const VERIFICATION_STATUSES = [
+  "belum_diverifikasi",
+  "terverifikasi",
+  "tidak_terbukti",
+  "perlu_info",
+] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+
+export const VERIFICATION_LABELS: Record<VerificationStatus, string> = {
+  belum_diverifikasi: "Belum Diverifikasi",
+  terverifikasi: "Terverifikasi",
+  tidak_terbukti: "Tidak Terbukti",
+  perlu_info: "Perlu Info",
+};
+
+export const PUBLIC_VERIFICATION_LABELS: Record<VerificationStatus, string> = {
+  belum_diverifikasi: "Sedang diperiksa petugas",
+  terverifikasi: "Sudah dipastikan di lapangan",
+  tidak_terbukti: "Belum dapat dipastikan",
+  perlu_info: "Belum dapat dipastikan, mohon info tambahan",
+};
+
+export const ATTACHMENT_KINDS = ["foto", "audio"] as const;
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
 export const CONTROL_LEVELS = [
   "eliminasi",

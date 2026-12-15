@@ -33,3 +33,8 @@ This document records architectural and tooling decisions made during the develo
 ## 6. Docker & CI/CD Platform Decision
 - **`linux/amd64` Target for GHCR**: Because `better-sqlite3` and `sharp` compile/link native binaries, QEMU-emulated `linux/arm64` builds on standard `ubuntu-latest` GitHub runners significantly increase build times. We target `linux/amd64` with GitHub Actions cache (`type=gha`) and provenance enabled, keeping image builds fast and reliable. `linux/arm64` can be added later with native ARM runners (`ubuntu-24.04-arm`).
 
+## 7. Pelaporan Suara Satu Tombol, Identitas Pelapor, dan Keterpercayaan
+- **Identitas Diisi Sekali & Diingat di Perangkat (`localStorage`)**: Layar rekam (`/` dan `/rekam`) tetap mempertahankan komponen **Identitas Pelapor** sesuai materi kuliah tanpa login, dengan cara mengisi nama, peran, dan kontak opsional sekali saja di lembar bawah saat tinjau pertama lalu disimpan di `localStorage` perangkat (`try/catch`), sehingga pelaporan berikutnya tetap cukup satu ketukan.
+- **Identitas Tidak Mempengaruhi Skor Keterpercayaan**: Karena identitas yang diisi sendiri mudah dipalsukan, skor keterpercayaan (0–100) dihitung murni dari bukti objektif (asal QR, ucapan jelas ≥ 8 detik, foto bukti, laporan penguat dari pelapor berbeda, detail spesifik, konsistensi zona) dan tidak pernah naik/turun karena ada atau tidaknya identitas.
+- **Privasi Ketat & Zero-PII ke AI**: Identitas pelapor (`reporterName`, `reporterRole`, `reporterContact`) tidak pernah dikirim ke OmniRoute AI (termasuk voice intake dan ringkasan mingguan), tidak ditampilkan di `/cek/[kode]` atau API publik, dan hanya dapat dilihat oleh `kepala_bengkel`, `petugas_k3`, dan `manajemen` (serta kolom pelapor ekspor CSV hanya untuk `petugas_k3` dan `manajemen`).
+

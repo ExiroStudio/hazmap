@@ -16,6 +16,10 @@ export function ensureMigrated(): void {
   runMigrations();
 }
 
+export function resetMigrationState(): void {
+  migrated = false;
+}
+
 // Allow running via `tsx src/lib/db/migrate.ts`
 if (
   typeof process !== "undefined" &&

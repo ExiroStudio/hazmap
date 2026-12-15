@@ -198,6 +198,78 @@ export function KpiDashboardClient({ data }: KpiDashboardClientProps) {
         </Card>
       </div>
 
+      {/* Ringkasan Verifikasi Lapangan */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs font-bold uppercase tracking-wider">
+              Laporan Terverifikasi
+            </CardDescription>
+            <CardTitle className="text-base">Kepastian Kondisi Lapangan</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-4xl font-black text-teal-700 dark:text-teal-400">
+                {kpi.verification.verified}
+              </span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                ({kpi.verification.verifiedPercent}% dari {kpi.verification.total} laporan)
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Belum diverifikasi: <strong>{kpi.verification.unverified}</strong> • Perlu info:{" "}
+              <strong>{kpi.verification.needsInfo}</strong>
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs font-bold uppercase tracking-wider">
+              Menunggu Verifikasi &amp; SLA
+            </CardDescription>
+            <CardTitle className="text-base">Antrean Pemeriksaan Petugas</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-4xl font-black text-amber-700 dark:text-amber-400">
+                {kpi.verification.unverified + kpi.verification.needsInfo}
+              </span>
+              <span className="text-xs font-semibold text-muted-foreground">laporan terbuka</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Lewat SLA:{" "}
+              <strong className="text-red-700 dark:text-red-400">
+                {kpi.verification.awaitingVerificationOverdue}
+              </strong>{" "}
+              • Mendekati batas: <strong>{kpi.verification.awaitingVerificationDueSoon}</strong>
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription className="text-xs font-bold uppercase tracking-wider">
+              Rasio Tidak Terbukti
+            </CardDescription>
+            <CardTitle className="text-base">Arsip Pemeriksaan Negatif</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-4xl font-black text-foreground">
+                {kpi.verification.disprovenPercent}%
+              </span>
+              <span className="text-xs font-semibold text-muted-foreground">
+                ({kpi.verification.disproven} dari {kpi.verification.total})
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Disimpan beserta catatan lapangan, tidak dihitung pada beban risiko peta.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Ringkasan Mingguan AI */}
       <Card className="border-teal-500/30">
         <CardHeader className="pb-3">

@@ -16,8 +16,8 @@ export async function GET(
   const zone = db.select().from(zones).where(eq(zones.slug, slug)).get();
 
   const target = zone
-    ? `/lapor?zona=${encodeURIComponent(zone.slug)}&sumber=qr`
-    : "/lapor?sumber=qr";
+    ? `/rekam?zona=${encodeURIComponent(zone.slug)}&sumber=qr`
+    : "/rekam?sumber=qr";
 
   return NextResponse.redirect(new URL(target, request.url));
 }

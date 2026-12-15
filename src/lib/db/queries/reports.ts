@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { ensureMigrated } from "@/lib/db/migrate";
 import {
@@ -8,11 +8,22 @@ import {
   reportEvents,
   reports,
   settings,
+  users,
   zones,
 } from "@/lib/db/schema";
 import { escalateOverdueReports } from "@/lib/db/queries/map";
-import type { EscalationLevel, ReportStatus } from "@/lib/domain/constants";
+import type {
+  AiReportStatus,
+  EscalationLevel,
+  ReportStatus,
+  UserRole,
+  VerificationStatus,
+} from "@/lib/domain/constants";
 import { getSlaState, type SlaState, type WorkdaySettings } from "@/lib/domain/escalation";
+import {
+  canViewReporterIdentity,
+  redactReportReporterFields,
+} from "@/lib/domain/reporter";
 import { getEnv } from "@/lib/env";
 
 export function getWorkdaySettingsFromDb(): WorkdaySettings {
@@ -74,12 +85,15 @@ export interface ReportListFilters {
   level?: string;
   status?: string;
   sla?: string;
+  verification?: string;
+  reviewOnly?: boolean;
   q?: string;
 }
 
 export interface ReportListItem {
   id: string;
   code: string;
+  publicCode: string | null;
   title: string;
   category: string;
   escalationLevel: EscalationLevel;
@@ -88,6 +102,9 @@ export interface ReportListItem {
   zoneSlug: string;
   zoneName: string;
   reporterName: string;
+  reporterRole: string | null;
+  reporterContact: string | null;
+  reporterIdentityConfirmed: boolean;
   occurredAt: number;
   reportedAt: number;
   status: ReportStatus;
@@ -98,9 +115,18 @@ export interface ReportListItem {
   hasVictim: boolean;
   disnakerReportedAt: number | null;
   closedAt: number | null;
+  aiStatus: AiReportStatus | null;
+  needsManualReview: boolean;
+  credibilityScore: number | null;
+  verificationStatus: VerificationStatus;
+  duplicateGroupId: string | null;
+  qrOrigin: boolean;
 }
 
-export function listReportsWithMeta(filters: ReportListFilters = {}): {
+export function listReportsWithMeta(
+  filters: ReportListFilters = {},
+  viewerRole?: UserRole | null
+): {
   items: ReportListItem[];
   zones: Array<{ id: string; slug: string; name: string }>;
 } {
@@ -113,6 +139,7 @@ export function listReportsWithMeta(filters: ReportListFilters = {}): {
   const zoneMap = new Map(allZones.map((z) => [z.id, z]));
   const allReports = db.select().from(reports).orderBy(desc(reports.reportedAt)).all();
 
+  const showIdentity = canViewReporterIdentity(viewerRole);
   const qLower = filters.q?.trim().toLowerCase() ?? "";
 
   const items: ReportListItem[] = [];
@@ -135,15 +162,26 @@ export function listReportsWithMeta(filters: ReportListFilters = {}): {
     if (filters.level && filters.level !== "all" && r.escalationLevel !== filters.level) continue;
     if (filters.status && filters.status !== "all" && r.status !== filters.status) continue;
     if (filters.sla && filters.sla !== "all" && slaState !== filters.sla) continue;
+    if (
+      filters.verification &&
+      filters.verification !== "all" &&
+      r.verificationStatus !== filters.verification
+    ) {
+      continue;
+    }
+    if (filters.reviewOnly && !r.needsManualReview) continue;
+
     if (qLower) {
+      const searchableReporter = showIdentity ? r.reporterName : "";
       const hay =
-        `${r.code} ${r.title} ${r.chronology} ${r.reporterName} ${z?.name ?? ""}`.toLowerCase();
+        `${r.code} ${r.publicCode ?? ""} ${r.title} ${r.chronology} ${searchableReporter} ${z?.name ?? ""}`.toLowerCase();
       if (!hay.includes(qLower)) continue;
     }
 
-    items.push({
+    const baseItem: ReportListItem = {
       id: r.id,
       code: r.code,
+      publicCode: r.publicCode,
       title: r.title,
       category: r.category,
       escalationLevel: r.escalationLevel,
@@ -152,6 +190,9 @@ export function listReportsWithMeta(filters: ReportListFilters = {}): {
       zoneSlug: z?.slug ?? "",
       zoneName: z?.name ?? "Zona Bengkel",
       reporterName: r.reporterName,
+      reporterRole: r.reporterRole,
+      reporterContact: r.reporterContact,
+      reporterIdentityConfirmed: r.reporterIdentityConfirmed,
       occurredAt: r.occurredAt,
       reportedAt: r.reportedAt,
       status: r.status,
@@ -162,7 +203,15 @@ export function listReportsWithMeta(filters: ReportListFilters = {}): {
       hasVictim: r.hasVictim,
       disnakerReportedAt: r.disnakerReportedAt,
       closedAt: r.closedAt,
-    });
+      aiStatus: r.aiStatus,
+      needsManualReview: r.needsManualReview,
+      credibilityScore: r.credibilityScore,
+      verificationStatus: r.verificationStatus,
+      duplicateGroupId: r.duplicateGroupId,
+      qrOrigin: r.qrOrigin,
+    };
+
+    items.push(redactReportReporterFields(baseItem, viewerRole));
   }
 
   return {
@@ -171,16 +220,16 @@ export function listReportsWithMeta(filters: ReportListFilters = {}): {
   };
 }
 
-export function getReportDetailById(id: string) {
+export function getReportDetailById(id: string, viewerRole?: UserRole | null) {
   ensureMigrated();
   const now = Date.now();
   escalateOverdueReports(now);
 
   const db = getDb();
-  const report = db.select().from(reports).where(eq(reports.id, id)).get();
-  if (!report) return null;
+  const rawReport = db.select().from(reports).where(eq(reports.id, id)).get();
+  if (!rawReport) return null;
 
-  const zone = db.select().from(zones).where(eq(zones.id, report.zoneId)).get();
+  const zone = db.select().from(zones).where(eq(zones.id, rawReport.zoneId)).get();
   const reportAttachments = db
     .select()
     .from(attachments)
@@ -204,24 +253,72 @@ export function getReportDetailById(id: string) {
     .all()
     .sort((a, b) => a.createdAt - b.createdAt);
 
+  const verifiedByUser = rawReport.verifiedByUserId
+    ? db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, rawReport.verifiedByUserId))
+        .get()
+    : null;
+
+  // Similar open reports in same zone & hazard within 72h (or linked duplicateGroupId)
+  const window72h = 72 * 60 * 60 * 1000;
+  const candidateSimilar = db
+    .select()
+    .from(reports)
+    .where(and(eq(reports.zoneId, rawReport.zoneId), ne(reports.id, rawReport.id)))
+    .orderBy(desc(reports.reportedAt))
+    .all()
+    .filter((other) => {
+      if (rawReport.duplicateGroupId && other.duplicateGroupId === rawReport.duplicateGroupId) {
+        return true;
+      }
+      return (
+        other.hazardType === rawReport.hazardType &&
+        Math.abs(other.reportedAt - rawReport.reportedAt) <= window72h
+      );
+    })
+    .slice(0, 8)
+    .map((s) =>
+      redactReportReporterFields(
+        {
+          id: s.id,
+          code: s.code,
+          title: s.title,
+          status: s.status,
+          verificationStatus: s.verificationStatus,
+          reportedAt: s.reportedAt,
+          reporterName: s.reporterName,
+        },
+        viewerRole
+      )
+    );
+
   const slaState = getSlaState(
     {
-      escalationLevel: report.escalationLevel,
-      reportedAt: report.reportedAt,
-      dueAt: report.dueAt,
-      status: report.status,
-      disnakerReportedAt: report.disnakerReportedAt,
+      escalationLevel: rawReport.escalationLevel,
+      reportedAt: rawReport.reportedAt,
+      dueAt: rawReport.dueAt,
+      status: rawReport.status,
+      disnakerReportedAt: rawReport.disnakerReportedAt,
     },
     now
   );
 
+  // Redact audio attachments for teknisi role (Section 4.7)
+  const visibleAttachments = canViewReporterIdentity(viewerRole)
+    ? reportAttachments
+    : reportAttachments.filter((a) => a.kind !== "audio");
+
   return {
-    report,
+    report: redactReportReporterFields(rawReport, viewerRole),
     zone: zone ?? null,
     slaState,
-    attachments: reportAttachments,
+    attachments: visibleAttachments,
     events,
     investigation: invList[0] ?? null,
     actions: actionList,
+    verifiedByName: verifiedByUser?.name ?? null,
+    similarReports: candidateSimilar,
   };
 }

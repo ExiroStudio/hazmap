@@ -26,7 +26,7 @@ export async function GET(
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  const detail = getReportDetailById(id);
+  const detail = getReportDetailById(id, auth.session.role);
   if (!detail) {
     return NextResponse.json({ error: "Laporan tidak ditemukan." }, { status: 404 });
   }
@@ -184,5 +184,5 @@ export async function PATCH(
       .run();
   }
 
-  return NextResponse.json({ ok: true, detail: getReportDetailById(id) });
+  return NextResponse.json({ ok: true, detail: getReportDetailById(id, auth.session.role) });
 }

@@ -59,6 +59,12 @@ export async function POST(request: Request) {
 
   const byCategory: Record<string, number> = {};
   const byZone: Record<string, number> = {};
+  const verificationCounts: Record<string, number> = {
+    terverifikasi: 0,
+    belum_diverifikasi: 0,
+    perlu_info: 0,
+    tidak_terbukti: 0,
+  };
   let overdueCount = 0;
 
   for (const r of recentReports) {
@@ -67,6 +73,8 @@ export async function POST(request: Request) {
     byZone[zName] = (byZone[zName] ?? 0) + 1;
   }
   for (const r of allReports) {
+    verificationCounts[r.verificationStatus] =
+      (verificationCounts[r.verificationStatus] ?? 0) + 1;
     if (
       getSlaState(
         {
@@ -100,6 +108,7 @@ export async function POST(request: Request) {
     total_laporan_7_hari: recentReports.length,
     laporan_per_kategori: byCategory,
     laporan_per_zona: byZone,
+    status_verifikasi_agregat: verificationCounts,
     total_laporan_lewat_sla_aktif: overdueCount,
     tindak_lanjut_tertunda: pendingActions,
     inspeksi_minggu_ini: `${weekInspections} dari ${allZones.length} zona`,

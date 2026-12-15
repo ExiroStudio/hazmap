@@ -30,4 +30,23 @@ Gunakan panduan ini untuk mempresentasikan alur lengkap **Hazmap** dari sudut pa
 
 ## Menit 2:30 – 3:00 | Mode Darurat Disnaker & Dashboard KPI
 1. Buka `/darurat` — tunjukkan langkah **Tanggap Darurat**, tombol `tel:` P3K/Pimpinan/Disnaker, serta generator **Draf Laporan Resmi Disnaker** dengan batas waktu **2 × 24 jam** (Permenaker No. 03/MEN/1998) dan penegasan bahwa sistem hanya membuat draf (tidak auto-kirim).
-2. Buka `/dashboard` dan `/inspeksi` — tunjukkan 3 kartu KPI utama (**0** kecelakaan berat, **% temuan ditindaklanjuti**, **1× inspeksi mingguan** + streak), grafik Recharts, serta **Ringkasan Mingguan AI** Kepala Bengkel.
+2. Buka `/dashboard` dan `/inspeksi` — tunjukkan 3 kartu KPI utama (**0** kecelakaan berat, **% temuan ditindaklanjuti**, **1× inspeksi mingguan** + streak), kartu ringkasan verifikasi lapangan, grafik Recharts, serta **Ringkasan Mingguan AI** Kepala Bengkel.
+
+---
+
+# Skrip Demo Suara 2 Menit — Lapor Suara Satu Tombol & Verifikasi
+
+1. **0:00 – 0:30 | Perekaman Satu Ketukan di HP (`/z/lift-2` → `/rekam?zona=lift-2`)**
+   - Pindai QR **Lift Hidrolik 2** → mendarat di `/rekam?zona=lift-2` dengan chip `"Lokasi: Lift Hidrolik 2 ✓"` dan tombol bulat raksasa (`≥ 176px`).
+   - Ketuk tombol oranye **REKAM**, ucapkan: *"Tadi oli tumpah dekat lift dua, hampir kepeleset"*, lalu ketuk **BERHENTI**.
+   - Pada layar **Tinjau** pertama kali, isi **Identitas Pelapor** (Nama, Peran *Teknisi*, No. HP opsional) sekali saja (diingat otomatis di perangkat), lalu ketuk **KIRIM LAPORAN**.
+   - Tunjukkan **Kode Pelacak** acak, pengingat **Tahap 2: Lapor Lisan ke Kepala Bengkel**, dan tautan `/cek/[kode]` yang **tidak menampilkan identitas pelapor**.
+2. **0:30 – 1:15 | AI Audio Intake & Zona Menyala di Denah (`/peta`)**
+   - Di belakang layar `ffmpeg` menormalisasi MP3 (tanpa metadata), AI menyusun draf kategori `hampir_celaka` / `bahaya_hampir_celaka` / `lantai_licin` tanpa pernah menerima identitas pelapor, dan menghitung **Skor Keterpercayaan** awal.
+   - Buka `/peta`: tunjukkan polling 15 detik memicu animasi ping pada zona **Lift Hidrolik 2** dan badge status `"Belum Diverifikasi"`.
+3. **1:15 – 2:00 | Pemeriksaan Petugas K3 (`/laporan/[id]`)**
+   - Login sebagai **Petugas K3**, buka laporan baru dari `/laporan`.
+   - Putar rekaman suara langsung (kontrol kecepatan **1× / 1.5×**), bandingkan **Transkrip Apa Adanya** dengan draf AI, cek **Skor Keterpercayaan + daftar faktor** dan **Laporan Serupa (72 jam)** bila ada, serta hubungi/konfirmasi **Identitas Pelapor**.
+   - Isi catatan kondisi lapangan, centang **"Identitas pelapor terkonfirmasi"**, lalu klik **Simpan Verifikasi Lapangan**.
+   - Buka `/cek/[kode]` lagi untuk menunjukkan status berubah menjadi `"Sudah dipastikan di lapangan"` tanpa membocorkan nama/rekaman pelapor.
+

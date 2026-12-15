@@ -1,4 +1,10 @@
-import type { ControlLevel, EscalationLevel, ReportCategory, ReportStatus } from "@/lib/domain/constants";
+import type {
+  ControlLevel,
+  EscalationLevel,
+  ReportCategory,
+  ReportStatus,
+  VerificationStatus,
+} from "@/lib/domain/constants";
 import { getIsoWeekKey, getSlaState } from "@/lib/domain/escalation";
 
 export interface KpiReportInput {
@@ -11,6 +17,7 @@ export interface KpiReportInput {
   dueAt: number;
   closedAt: number | null;
   disnakerReportedAt: number | null;
+  verificationStatus?: VerificationStatus;
 }
 
 export interface KpiActionInput {
@@ -48,6 +55,17 @@ export interface KpiSummaryResult {
     closedLate: number;
   };
   hierarchyDistribution: Record<ControlLevel, number>;
+  verification: {
+    total: number;
+    verified: number;
+    unverified: number;
+    needsInfo: number;
+    disproven: number;
+    verifiedPercent: number;
+    disprovenPercent: number;
+    awaitingVerificationOverdue: number;
+    awaitingVerificationDueSoon: number;
+  };
 }
 
 export function computeKpiSummary(params: {
@@ -67,6 +85,13 @@ export function computeKpiSummary(params: {
   let followedUpCount = 0;
   let closeDurationSumMs = 0;
   let closedCount = 0;
+
+  let verified = 0;
+  let unverified = 0;
+  let needsInfo = 0;
+  let disproven = 0;
+  let awaitingVerificationOverdue = 0;
+  let awaitingVerificationDueSoon = 0;
 
   const slaCompliance = {
     onTrack: 0,
@@ -89,6 +114,12 @@ export function computeKpiSummary(params: {
     ) {
       followedUpCount += 1;
     }
+
+    const verStatus: VerificationStatus = r.verificationStatus ?? "belum_diverifikasi";
+    if (verStatus === "terverifikasi") verified += 1;
+    else if (verStatus === "tidak_terbukti") disproven += 1;
+    else if (verStatus === "perlu_info") needsInfo += 1;
+    else unverified += 1;
 
     if (r.status === "selesai") {
       const endTs = r.closedAt ?? r.reportedAt;
@@ -113,12 +144,21 @@ export function computeKpiSummary(params: {
       if (state === "on_track") slaCompliance.onTrack += 1;
       else if (state === "due_soon") slaCompliance.dueSoon += 1;
       else slaCompliance.overdue += 1;
+
+      if (verStatus === "belum_diverifikasi" || verStatus === "perlu_info") {
+        if (state === "overdue") awaitingVerificationOverdue += 1;
+        else if (state === "due_soon") awaitingVerificationDueSoon += 1;
+      }
     }
   }
 
   const totalReports = params.reports.length;
   const followedUpPercent =
     totalReports === 0 ? 100 : Math.round((followedUpCount / totalReports) * 100);
+  const verifiedPercent =
+    totalReports === 0 ? 0 : Math.round((verified / totalReports) * 100);
+  const disprovenPercent =
+    totalReports === 0 ? 0 : Math.round((disproven / totalReports) * 100);
 
   const zonesByWeek = new Map<string, Set<string>>();
   for (const ins of params.inspections) {
@@ -182,5 +222,16 @@ export function computeKpiSummary(params: {
     avgCloseHours,
     slaCompliance,
     hierarchyDistribution,
+    verification: {
+      total: totalReports,
+      verified,
+      unverified,
+      needsInfo,
+      disproven,
+      verifiedPercent,
+      disprovenPercent,
+      awaitingVerificationOverdue,
+      awaitingVerificationDueSoon,
+    },
   };
 }

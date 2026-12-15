@@ -12,6 +12,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  Mic,
   PlusCircle,
   QrCode,
   ShieldAlert,
@@ -23,13 +24,14 @@ import { ROLE_LABELS, type UserRole } from "@/lib/domain/constants";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
+  { href: "/rekam", label: "Lapor Suara", icon: Mic },
   { href: "/peta", label: "Denah Hidup", icon: MapIcon },
-  { href: "/lapor", label: "Lapor", icon: PlusCircle },
+  { href: "/lapor", label: "Tulis Laporan", icon: PlusCircle },
   { href: "/laporan", label: "Buku Log", icon: FileText },
   { href: "/papan", label: "Papan Bahaya", icon: Kanban },
   { href: "/inspeksi", label: "Inspeksi", icon: ClipboardCheck },
-  { href: "/dashboard", label: "Dashboard KPI", icon: BarChart3 },
-  { href: "/zona/qr", label: "Cetak QR", icon: QrCode },
+  { href: "/dashboard", label: "KPI", icon: BarChart3 },
+  { href: "/zona/qr", label: "QR", icon: QrCode },
 ];
 
 interface SessionUser {
