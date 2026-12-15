@@ -3,6 +3,7 @@ import { connection, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { ensureMigrated } from "@/lib/db/migrate";
 import { zones } from "@/lib/db/schema";
+import { resolveRedirectUrl } from "@/lib/http";
 
 export async function GET(
   request: Request,
@@ -19,5 +20,5 @@ export async function GET(
     ? `/rekam?zona=${encodeURIComponent(zone.slug)}&sumber=qr`
     : "/rekam?sumber=qr";
 
-  return NextResponse.redirect(new URL(target, request.url));
+  return NextResponse.redirect(resolveRedirectUrl(target, request));
 }

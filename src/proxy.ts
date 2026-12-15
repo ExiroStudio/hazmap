@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
+import { resolveRedirectUrl } from "@/lib/http";
 
 const PROTECTED_PREFIXES = [
   "/peta",
@@ -25,7 +26,7 @@ export async function proxy(request: NextRequest) {
   const session = await verifySessionToken(token);
 
   if (!session) {
-    const loginUrl = new URL("/masuk", request.url);
+    const loginUrl = resolveRedirectUrl("/masuk", request);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
   }
@@ -36,7 +37,7 @@ export async function proxy(request: NextRequest) {
     session.role !== "petugas_k3" &&
     session.role !== "manajemen"
   ) {
-    const loginUrl = new URL("/masuk", request.url);
+    const loginUrl = resolveRedirectUrl("/masuk", request);
     loginUrl.searchParams.set("error", "akses_ditolak");
     return NextResponse.redirect(loginUrl);
   }
