@@ -3,11 +3,17 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { ensureMigrated } from "@/lib/db/migrate";
 import { aiCalls } from "@/lib/db/schema";
-import { getEnv, isAiTextConfigured, isAiVisionConfigured } from "@/lib/env";
+import {
+  getEnv,
+  isAiAudioConfigured,
+  isAiTextConfigured,
+  isAiVisionConfigured,
+} from "@/lib/env";
 
 export type ChatContentPart =
   | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
+  | { type: "image_url"; image_url: { url: string } }
+  | { type: "input_audio"; input_audio: { data: string; format: "mp3" | "wav" } };
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -18,6 +24,7 @@ export interface ChatCompletionRequest {
   model: string;
   messages: ChatMessage[];
   temperature?: number;
+  reasoning_effort?: string;
   response_format?: Record<string, unknown>;
 }
 
@@ -123,6 +130,9 @@ export interface StructuredAiOptions<T extends z.ZodTypeAny> {
   jsonSchemaName?: string;
   jsonSchema?: Record<string, unknown>;
   vision?: boolean;
+  audio?: boolean;
+  reasoningEffort?: string;
+  timeoutMs?: number;
   transport?: AiTransport;
   skipLog?: boolean;
 }
@@ -135,23 +145,32 @@ export async function callStructuredAi<T extends z.ZodTypeAny>(
   opts: StructuredAiOptions<T>
 ): Promise<StructuredAiResponse<z.infer<T>>> {
   const env = getEnv();
-  const enabled = opts.vision ? isAiVisionConfigured(env) : isAiTextConfigured(env);
+  const enabled = opts.audio
+    ? isAiAudioConfigured(env)
+    : opts.vision
+      ? isAiVisionConfigured(env)
+      : isAiTextConfigured(env);
 
   if (!enabled && !opts.transport) {
     return {
       ok: false,
       disabled: true,
-      error: opts.vision
-        ? "Fitur analisis foto AI belum dikonfigurasi (OMNIROUTE_MODEL_VISION kosong)."
-        : "Layanan AI sedang nonaktif atau belum dikonfigurasi. Anda tetap dapat mengisi formulir secara manual.",
+      error: opts.audio
+        ? "Model audio AI belum dikonfigurasi (OMNIROUTE_MODEL_AUDIO kosong)."
+        : opts.vision
+          ? "Fitur analisis foto AI belum dikonfigurasi (OMNIROUTE_MODEL_VISION kosong)."
+          : "Layanan AI sedang nonaktif atau belum dikonfigurasi. Anda tetap dapat mengisi formulir secara manual.",
     };
   }
 
-  const model = opts.vision
-    ? env.OMNIROUTE_MODEL_VISION || "vision-mock"
-    : env.OMNIROUTE_MODEL_TEXT || "text-mock";
+  const model = opts.audio
+    ? env.OMNIROUTE_MODEL_AUDIO || "audio-mock"
+    : opts.vision
+      ? env.OMNIROUTE_MODEL_VISION || "vision-mock"
+      : env.OMNIROUTE_MODEL_TEXT || "text-mock";
   const baseUrl = env.OMNIROUTE_BASE_URL || "https://omniroute.local/v1";
   const apiKey = env.OMNIROUTE_API_KEY || "mock-key";
+  const timeoutMs = opts.timeoutMs ?? env.AI_TIMEOUT_MS;
   const transport = opts.transport ?? defaultFetchTransport;
   const startedAt = Date.now();
 
@@ -159,7 +178,7 @@ export async function callStructuredAi<T extends z.ZodTypeAny>(
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await transport(baseUrl, apiKey, body, env.AI_TIMEOUT_MS);
+        const res = await transport(baseUrl, apiKey, body, timeoutMs);
         if (res.status >= 500) {
           throw new Error(`Gateway AI error (${res.status})`);
         }
@@ -176,8 +195,9 @@ export async function callStructuredAi<T extends z.ZodTypeAny>(
                 },
               ],
               temperature: body.temperature,
+              ...(body.reasoning_effort ? { reasoning_effort: body.reasoning_effort } : {}),
             };
-            const fbRes = await transport(baseUrl, apiKey, fallbackBody, env.AI_TIMEOUT_MS);
+            const fbRes = await transport(baseUrl, apiKey, fallbackBody, timeoutMs);
             if (fbRes.status >= 400) {
               throw new Error(`Gateway AI menolak permintaan (${fbRes.status})`);
             }
@@ -208,6 +228,7 @@ export async function callStructuredAi<T extends z.ZodTypeAny>(
     model,
     messages: baseMessages,
     temperature: 0.2,
+    ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
     ...(opts.jsonSchema && opts.jsonSchemaName
       ? {
           response_format: {
@@ -257,6 +278,7 @@ export async function callStructuredAi<T extends z.ZodTypeAny>(
       model,
       messages: repairMessages,
       temperature: 0.1,
+      ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
     });
     const repairedJson = parseJsonLoose(repairedText);
     const revalidated = opts.schema.parse(repairedJson);

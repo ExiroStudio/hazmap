@@ -23,6 +23,23 @@ export const IntakeResultSchema = z.object({
 });
 export type IntakeResult = z.infer<typeof IntakeResultSchema>;
 
+export const VoiceIntakeResultSchema = IntakeResultSchema.extend({
+  transkrip: z.string(),
+  ada_ucapan: z.boolean(),
+  kualitas_audio: z.enum(["jelas", "berisik", "hampir_tidak_terdengar"]),
+  relevan_k3: z.boolean(),
+  indikasi_iseng: z.boolean(),
+  alasan_iseng: z.string().nullable(),
+  bagian_tidak_jelas: z.array(z.string()),
+  detail_spesifik: z.object({
+    lokasi_spesifik: z.boolean(),
+    objek_atau_alat_disebut: z.boolean(),
+    waktu_disebut: z.boolean(),
+    dampak_disebut: z.boolean(),
+  }),
+});
+export type VoiceIntakeResult = z.infer<typeof VoiceIntakeResultSchema>;
+
 export const NeutralizeResultSchema = z.object({
   catatan: z.array(
     z.object({

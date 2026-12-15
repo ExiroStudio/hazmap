@@ -1,5 +1,6 @@
 import { callStructuredAi, type AiTransport } from "@/lib/ai/client";
 import { INTAKE_SYSTEM_PROMPT } from "@/lib/ai/prompts/intake";
+import { VOICE_INTAKE_SYSTEM_PROMPT } from "@/lib/ai/prompts/voice-intake";
 import { NEUTRALIZE_SYSTEM_PROMPT } from "@/lib/ai/prompts/neutralize";
 import { VISION_SYSTEM_PROMPT } from "@/lib/ai/prompts/vision";
 import { INVESTIGATE_SYSTEM_PROMPT } from "@/lib/ai/prompts/investigate";
@@ -13,13 +14,16 @@ import {
   InvestigationTurnSchema,
   NeutralizeResultSchema,
   VisionAnalysisSchema,
+  VoiceIntakeResultSchema,
   WeeklySummarySchema,
   type IntakeResult,
   type InvestigationTurnResult,
+  type VoiceIntakeResult,
 } from "@/lib/ai/schemas";
 import { CONTROL_LEVEL_META, type ControlLevel } from "@/lib/domain/constants";
 import { reconcileEscalation } from "@/lib/domain/escalation";
 import { DEFAULT_ZONES } from "@/lib/domain/zones";
+import { getEnv } from "@/lib/env";
 
 const VALID_ZONE_SLUGS = new Set(DEFAULT_ZONES.map((z) => z.slug));
 
@@ -58,6 +62,56 @@ ${input.text.slice(0, 3000)}
   });
 
   return { ...res, data: reconciled };
+}
+
+/**
+ * Processes an audio report (base64 MP3) through OmniRoute without ever sending
+ * reporter name, role, or contact.
+ */
+export async function runVoiceIntakeAi(
+  input: { mp3Base64: string; qrZoneSlug?: string | null },
+  options?: { transport?: AiTransport; skipLog?: boolean }
+) {
+  const env = getEnv();
+  const promptText = `Zona QR terpilih (opsional): ${input.qrZoneSlug || "tidak ada QR (simpulkan dari rekaman suara)"}.
+Analisis rekaman audio laporan K3 berikut dan kembalikan JSON sesuai skema.`;
+
+  const res = await callStructuredAi({
+    feature: "voice_intake",
+    systemPrompt: VOICE_INTAKE_SYSTEM_PROMPT,
+    userContent: [
+      { type: "text", text: promptText },
+      { type: "input_audio", input_audio: { data: input.mp3Base64, format: "mp3" } },
+    ],
+    schema: VoiceIntakeResultSchema,
+    audio: true,
+    reasoningEffort: env.AI_REASONING_EFFORT_AUDIO || "low",
+    timeoutMs: 60_000,
+    transport: options?.transport,
+    skipLog: options?.skipLog,
+  });
+
+  if (!res.ok) return res;
+
+  const rawSlug = res.data.zona_slug;
+  const resolvedSlug =
+    rawSlug && VALID_ZONE_SLUGS.has(rawSlug)
+      ? rawSlug
+      : input.qrZoneSlug && VALID_ZONE_SLUGS.has(input.qrZoneSlug)
+        ? input.qrZoneSlug
+        : null;
+
+  const reconciledBase = reconcileEscalation({
+    ...res.data,
+    zona_slug: resolvedSlug,
+  });
+
+  const result: VoiceIntakeResult = {
+    ...res.data,
+    ...reconciledBase,
+  };
+
+  return { ...res, data: result };
 }
 
 export async function runNeutralizeAi(
